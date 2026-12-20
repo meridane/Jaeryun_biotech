@@ -284,3 +284,19 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 .brand-subtitle{font-size:11px;letter-spacing:5px;color:#e66b2e;font-weight:800;margin:-4px 0 14px}
 .topbar{background:#fff}
 @media(max-width:760px){.brand-logo-large{width:68px;height:68px;margin-bottom:12px}.brand-logo-small{width:36px;height:36px}.brand-wordmark small{font-size:7px}}
+
+
+/* Company category filters and matching pictograms */
+.category-filter-label{display:flex;flex-direction:column;gap:7px;font-size:11px;font-weight:700;color:#66736c;margin:-2px 0 13px}
+.category-filter{margin:0;height:46px}
+.company-category-avatar{display:grid;place-items:center}
+.company-category-hospital{background:#fff0ee;color:#d45d4b}
+.company-category-school{background:#edf2ff;color:#526fba}
+.company-category-restaurant{background:#fff1e7;color:#c76a32}
+.company-category-government{background:#f1edff;color:#7860b5}
+.company-category-cafe{background:#f4eee8;color:#98704f}
+.company-category-bakery{background:#fff4df;color:#b27b32}
+.company-category-childcare{background:#fff0f5;color:#c45b8a}
+.company-category-academy{background:#edf4ff;color:#4b78bd}
+.company-category-factory,.company-category-office,.company-category-other{background:#f0f1f3;color:#555d68}
+.company-category-label{font-size:10px!important;color:#e66b2e!important;font-weight:700}
