@@ -58,9 +58,9 @@ export default function CollectaMap({ companies, history, language, active }: { 
         const latest = history.find((item) => item.company_id === company.id);
         const tag = L.divIcon({
           className: "collecta-map-tag-wrap",
-          html: '<span class="collecta-map-tag">' + String(name).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] || c)) + '</span>',
-          iconSize: [1, 1],
-          iconAnchor: [0, 16]
+          html: '<span class="collecta-map-pin" aria-hidden="true">●</span>',
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
         });
         const marker = L.marker([company.latitude, company.longitude], { icon: tag }).addTo(map);
         const popup = document.createElement("div");
