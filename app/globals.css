@@ -165,3 +165,12 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 .nearby-radius-control input[type=range]{width:100%;margin:0;accent-color:#168456;cursor:pointer}
 .nearby-radius-scale{display:flex;justify-content:space-between;color:#8a9990;font-size:10px}
 .nearby-radius-control input[type=range]:disabled{opacity:.5;cursor:wait}
+
+.nearby-icon-hospital{background:#fff0f0;color:#d94c55}
+.nearby-icon-school,.nearby-icon-academy{background:#edf3ff;color:#4777d1}
+.nearby-icon-restaurant{background:#fff2e6;color:#d27b32}
+.nearby-icon-government{background:#f2edff;color:#7958bd}
+.nearby-icon-cafe{background:#f6efe9;color:#986747}
+.nearby-icon-bakery{background:#fff5df;color:#b47a25}
+.nearby-icon-childcare{background:#fff0f6;color:#c34d89}
+.nearby-icon-building{background:#eaf6ef;color:#168456}
