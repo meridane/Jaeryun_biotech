@@ -37,6 +37,12 @@ export default function CollectaMap({ companies, history, language, active }: { 
   const mapRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
   const t = (en: string, ko: string) => language === "ko" ? ko : en;
+  const flagForCompany = (id: string) => {
+    const flags = ["📍","🚩","🏁","🏴","🇰🇷","🇲🇦","🇯🇵","🇺🇸","🇬🇧","🇫🇷","🇩🇪","🇮🇹"];
+    let hash = 0;
+    for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) | 0;
+    return flags[Math.abs(hash) % flags.length];
+  };
 
   useEffect(() => {
     if (!active || !hostRef.current) return;
@@ -58,7 +64,7 @@ export default function CollectaMap({ companies, history, language, active }: { 
         const latest = history.find((item) => item.company_id === company.id);
         const tag = L.divIcon({
           className: "collecta-map-tag-wrap",
-          html: '<span class="collecta-map-pin" aria-hidden="true">●</span>',
+          html: '<span class="collecta-map-pin" aria-hidden="true">' + flagForCompany(company.id) + '</span>',
           iconSize: [28, 28],
           iconAnchor: [14, 14]
         });
