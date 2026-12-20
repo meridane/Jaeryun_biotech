@@ -34,13 +34,6 @@ export default function CollectaMap({ companies, history, language, active }: { 
   const hostRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const t = (en: string, ko: string) => language === "ko" ? ko : en;
-  const flagForCompany = (id: string) => {
-    const flags = ["🏳","🏴","🚩","🏁","🏳️‍🌈","🏴‍☠️"];
-    let hash = 0;
-    for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) | 0;
-    return flags[Math.abs(hash) % flags.length];
-  };
-
   useEffect(() => {
     if (!active || !hostRef.current) return;
     const appKey = process.env.NEXT_PUBLIC_KAKAO_MAP_KEY;
@@ -60,6 +53,7 @@ export default function CollectaMap({ companies, history, language, active }: { 
       map = new kakao.maps.Map(hostRef.current, { center, level: first ? 6 : 8 });
       mapRef.current = map;
       const bounds = new kakao.maps.LatLngBounds();
+      let selectedInfo: any = null;
 
       located.forEach((company) => {
         const position = new kakao.maps.LatLng(company.latitude, company.longitude);
@@ -67,7 +61,7 @@ export default function CollectaMap({ companies, history, language, active }: { 
         const markerNode = document.createElement("button");
         markerNode.type = "button";
         markerNode.className = "collecta-map-pin";
-        markerNode.textContent = flagForCompany(company.id);
+        markerNode.innerHTML = '<span class="collecta-map-pin-symbol" aria-hidden="true">C</span>';
         markerNode.setAttribute("aria-label", t("Show company details", "업체 정보 보기"));
         markerNode.title = t("Tap to view company", "눌러서 업체 정보 보기");
         const marker = new kakao.maps.CustomOverlay({
@@ -82,17 +76,42 @@ export default function CollectaMap({ companies, history, language, active }: { 
         const latest = history.find((item) => item.company_id === company.id);
         const popup = document.createElement("div");
         popup.className = "collecta-map-popup";
+        const heading = document.createElement("div");
+        heading.className = "collecta-map-popup-heading";
         const title = document.createElement("strong");
         title.textContent = name;
+        const close = document.createElement("button");
+        close.type = "button";
+        close.className = "collecta-map-popup-close";
+        close.textContent = "×";
+        close.setAttribute("aria-label", t("Close", "닫기"));
+        heading.append(title, close);
+        const status = document.createElement("span");
+        status.className = latest ? "collecta-map-status is-active" : "collecta-map-status";
+        status.textContent = latest ? t("Collection recorded", "수거 기록 있음") : t("No collection yet", "아직 수거 내역 없음");
+        const details = document.createElement("div");
+        details.className = "collecta-map-popup-details";
+        const dateLabel = document.createElement("small");
+        dateLabel.textContent = t("Last collection", "마지막 수거");
         const date = document.createElement("span");
-        date.textContent = latest ? new Date(latest.collected_at).toLocaleString(language === "ko" ? "ko-KR" : "en-US") : t("No collection yet", "아직 수거 내역 없음");
+        date.textContent = latest ? new Date(latest.collected_at).toLocaleString(language === "ko" ? "ko-KR" : "en-US") : "—";
+        const boxesLabel = document.createElement("small");
+        boxesLabel.textContent = t("Boxes", "박스 수");
         const boxes = document.createElement("span");
-        boxes.textContent = latest
-          ? t("Last collection", "마지막 수거") + ": " + latest.box_count + " " + t("boxes", "박스")
-          : t("Last collection: —", "마지막 수거: —");
-        popup.append(title, date, boxes);
-        const info = new kakao.maps.InfoWindow({ content: popup, removable: true });
-        markerNode.addEventListener("click", () => { info.setPosition(position); info.open(map); });
+        boxes.textContent = latest ? String(latest.box_count) : "—";
+        details.append(dateLabel, date, boxesLabel, boxes);
+        popup.append(heading, status, details);
+        const info = new kakao.maps.CustomOverlay({ position, content: popup, xAnchor: 0.5, yAnchor: 1.22, zIndex: 20, clickable: true });
+        markerNode.addEventListener("click", () => {
+          if (selectedInfo) selectedInfo.setMap(null);
+          selectedInfo = info;
+          info.setMap(map);
+        });
+        close.addEventListener("click", (event) => {
+          event.stopPropagation();
+          info.setMap(null);
+          if (selectedInfo === info) selectedInfo = null;
+        });
       });
 
       if (located.length > 1) map.setBounds(bounds);
