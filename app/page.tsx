@@ -7,6 +7,24 @@ type Company = { id: string; name_ko: string | null; name_en: string | null; add
 type Profile = { id: string; display_name: string | null; role: "admin" | "driver"; is_active: boolean };
 type Collection = { id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null } | null; driver: { display_name: string | null } | null };
 
+function Icon({ name, size = 20 }: { name: "home" | "truck" | "building" | "history" | "plus" | "map" | "edit" | "logout" | "check" | "search" | "pin" | "boxes"; size?: number }) {
+  const paths: Record<string, React.ReactNode> = {
+    home: <><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></>,
+    truck: <><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.8"/><circle cx="17.5" cy="18" r="1.8"/></>,
+    building: <><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h2m2 0h2M9 11h2m2 0h2M9 15h2m2 0h2M10 21v-3h4v3"/></>,
+    history: <><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5m4-1v5l3 2"/></>,
+    plus: <><path d="M12 5v14M5 12h14"/></>,
+    map: <><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15m6-12v15"/></>,
+    edit: <><path d="m4 16-.8 4.8L8 20l11-11-4-4z"/><path d="m13.5 6.5 4 4"/></>,
+    logout: <><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></>,
+    check: <path d="m5 12 4 4L19 6"/>,
+    search: <><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></>,
+    pin: <><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,
+    boxes: <><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 8 9 5 9-5M3 8v9l9 5 9-5V8M12 13v9"/></>
+  };
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
+}
+
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 function getSupabase(): SupabaseClient | null {
@@ -32,6 +50,7 @@ export default function Home() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [activeTab, setActiveTab] = useState<"collect" | "companies" | "history">("collect");
 
   const loadWorkspace = useCallback(async (client: SupabaseClient) => {
     const { data: userData, error: userError } = await client.auth.getUser();
@@ -154,32 +173,32 @@ export default function Home() {
   if (loading) return <main className="center-screen"><div className="loader" /><p>Loading COLLECTA…</p></main>;
   if (!userEmail) return <main className="setup-screen"><section className="setup-card"><div className="brand-mark">C</div><p className="eyebrow">FOOD COLLECTION MANAGEMENT</p><h1>COLLECTA</h1><p className="muted">One shared workspace for your collection team.</p><button className="primary-button full-button" onClick={signIn}>Continue with Google</button>{error && <p className="error">{error}</p>}<p className="small">Secure sign-in · 한국어 / English</p></section></main>;
 
-  return <main className="app-shell">
-    <header className="topbar"><div className="brand"><div className="brand-mark small-mark">C</div><span>COLLECTA</span></div><div className="account"><span className="account-email">{userEmail}</span><button className="text-button" onClick={signOut}>Sign out</button></div></header>
+  return <main className={`app-shell mobile-tab-${activeTab}`}>
+    <header className="topbar"><div className="brand"><div className="brand-mark small-mark">C</div><span>COLLECTA</span></div><div className="account"><span className="account-email">{userEmail}</span><button className="text-button signout-button" onClick={signOut}><Icon name="logout" size={17} /><span>Sign out</span></button></div></header>
     <section className="content">
       <div className="welcome-row"><div><p className="eyebrow">COLLECTION WORKSPACE</p><h1>Company list</h1><p className="muted">공통 거래처 목록 · Shared company directory</p></div><span className="role-pill">{profile?.role ?? "pending"}{profile?.is_active === false ? " · inactive" : ""}</span></div>
       {profile?.is_active === false && <div className="notice warning"><strong>Account inactive</strong><span>Please contact the COLLECTA administrator to activate your account.</span></div>}
       {error && <div className="notice warning">{error}</div>}{notice && <div className="notice"><strong>{notice}</strong></div>}
       <div className="stats-grid"><article className="stat-card"><span>Active companies · 활성 업체</span><strong>{companies.length}</strong></article><article className="stat-card"><span>Recent collections · 최근 수거</span><strong>{history.length}</strong></article></div>
       <div className="workspace-grid">
-        <section className="panel"><div className="panel-heading"><div><h2>Record a collection</h2><p className="muted">수거 등록 · Save a new collection</p></div></div>
+        <section className="panel tab-panel tab-collect"><div className="panel-heading"><div className="section-icon green-icon"><Icon name="truck" size={21} /></div><div><h2>Record a collection</h2><p className="muted">수거 등록 · Save a new collection</p></div></div>
           <form className="stack-form" onSubmit={saveCollection}>
             <label>Company / 업체<select className="search-input" value={selectedCompany} onChange={(e) => setSelectedCompany(e.target.value)} required><option value="">Select a company</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.name_ko || c.name_en || "Unnamed company"}{c.name_ko && c.name_en ? " · " + c.name_en : ""}</option>)}</select></label>
             <label>Number of boxes / 수거 박스 수<input className="search-input" type="number" min="1" step="1" value={boxCount} onChange={(e) => setBoxCount(e.target.value)} required /></label>
             <label>Notes / 메모 <textarea className="search-input notes-input" value={collectionNotes} onChange={(e) => setCollectionNotes(e.target.value)} placeholder="Optional notes…" /></label>
-            <button className="primary-button" disabled={saving || !profile?.is_active || companies.length === 0}>{saving ? "Saving…" : "Save collection · 수거 저장"}</button>
+            <button className="primary-button save-button" disabled={saving || !profile?.is_active || companies.length === 0}><Icon name="check" size={19} />{saving ? "Saving…" : "Save collection · 수거 저장"}</button>
           </form>
           {companies.length === 0 && <p className="small">No active companies are registered yet.</p>}
         </section>
-        <section className="panel"><div className="panel-heading"><div><h2>Companies</h2><p className="muted">Search the shared company directory.</p></div><span className="count">{filteredCompanies.length}</span></div>
+        <section className="panel tab-panel tab-companies"><div className="panel-heading"><div className="section-icon blue-icon"><Icon name="building" size={21} /></div><div><h2>Companies</h2><p className="muted">Search the shared company directory.</p></div><span className="count">{filteredCompanies.length}</span></div>
           <input className="search-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search / 업체 검색…" />
-          <div className="company-list">{filteredCompanies.map((c) => <article className="company-row" key={c.id}><div className="company-avatar">{(c.name_ko || c.name_en || "?").slice(0,1)}</div><div className="company-info"><strong>{c.name_ko || c.name_en || "Unnamed company"}</strong>{c.name_en && <span>{c.name_en}</span>}<small>{c.address}</small>{c.phone && <small>{c.phone}</small>}<div className="company-actions">{profile?.role === "admin" && <button type="button" className="text-button" onClick={() => startEditCompany(c)}>Edit · 수정</button>}<a className="text-button" href={c.latitude !== null && c.longitude !== null ? `https://map.kakao.com/link/map/${encodeURIComponent(c.name_ko || c.name_en || "Company")},${c.latitude},${c.longitude}` : `https://map.kakao.com/link/search/${encodeURIComponent(c.address)}`} target="_blank" rel="noopener noreferrer">KakaoMap · 지도</a></div></div><span className="active-dot" /></article>)}
+          <div className="company-list">{filteredCompanies.map((c) => <article className="company-row" key={c.id}><div className="company-avatar">{(c.name_ko || c.name_en || "?").slice(0,1)}</div><div className="company-info"><strong>{c.name_ko || c.name_en || "Unnamed company"}</strong>{c.name_en && <span>{c.name_en}</span>}<small>{c.address}</small>{c.phone && <small>{c.phone}</small>}<div className="company-actions">{profile?.role === "admin" && <button type="button" className="icon-action edit-action" aria-label="Edit company" title="Edit company" onClick={() => startEditCompany(c)}><Icon name="edit" size={17} /></button>}<a className="text-button" href={c.latitude !== null && c.longitude !== null ? `https://map.kakao.com/link/map/${encodeURIComponent(c.name_ko || c.name_en || "Company")},${c.latitude},${c.longitude}` : `https://map.kakao.com/link/search/${encodeURIComponent(c.address)}`} target="_blank" rel="noopener noreferrer" aria-label="Open KakaoMap" title="Open KakaoMap"><Icon name="map" size={17} /></a></div></div><span className="active-dot" /></article>)}
           {filteredCompanies.length === 0 && <div className="empty-state"><strong>No companies found</strong><p>Add companies from the administrator account.</p></div>}</div>
-          {profile?.role === "admin" && <button className="secondary-button" onClick={() => setShowCompanyForm((v) => !v)}>{showCompanyForm ? "Close" : "+ Add company · 업체 추가"}</button>}
+          {profile?.role === "admin" && <button className="secondary-button add-company-button" onClick={() => setShowCompanyForm((v) => !v)}><Icon name="plus" size={18} />{showCompanyForm ? "Close" : "Add company · 업체 추가"}</button>}
           {(showCompanyForm || editingCompanyId) && profile?.role === "admin" && <form className="stack-form company-form" onSubmit={editingCompanyId ? updateCompany : saveCompany}><label>Korean name (optional)<input className="search-input" value={newCompany.name_ko} onChange={(e) => setNewCompany({...newCompany,name_ko:e.target.value})} /></label><label>English name<input className="search-input" value={newCompany.name_en} onChange={(e) => setNewCompany({...newCompany,name_en:e.target.value})} /></label><label>Address<input className="search-input" value={newCompany.address} onChange={(e) => setNewCompany({...newCompany,address:e.target.value})} placeholder="Enter address or use GPS location" /></label><button type="button" className="secondary-button" onClick={useCurrentLocation} disabled={locating}>{locating ? "Getting location…" : "＋ Use current location / 현재 위치 추가"}</button>{companyLocation && <p className="small">GPS location saved: {companyLocation.latitude.toFixed(6)}, {companyLocation.longitude.toFixed(6)}</p>}<label>Phone<input className="search-input" value={newCompany.phone} onChange={(e) => setNewCompany({...newCompany,phone:e.target.value})} /></label><div className="company-actions"><button className="primary-button" disabled={saving}>{saving ? "Saving…" : editingCompanyId ? "Update company" : "Save company"}</button><button type="button" className="secondary-button" onClick={() => { setEditingCompanyId(null); setShowCompanyForm(false); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "" }); setCompanyLocation(null); }}>Cancel</button></div></form>}
         </section>
       </div>
-      <section className="panel history-panel"><div className="panel-heading"><div><h2>Collection history</h2><p className="muted">Latest entries from the shared team history.</p></div></div>
+      <section className="panel history-panel tab-panel tab-history"><div className="panel-heading"><div className="section-icon purple-icon"><Icon name="history" size={21} /></div><div><h2>Collection history</h2><p className="muted">Latest entries from the shared team history.</p></div></div>
         {history.length === 0 ? <div className="empty-state"><strong>No collections recorded yet</strong><p>Saved collections will appear here.</p></div> : <div className="history-list">{history.map((item) => <article className="history-row" key={item.id}><div className="history-main"><strong>{item.company?.name_ko ?? "Company"}</strong><small>{item.driver?.display_name ?? "Driver"} · {new Date(item.collected_at).toLocaleString()}</small>{item.notes && <small>{item.notes}</small>}</div><span className="count">{item.box_count} boxes</span></article>)}</div>}
       </section>
       <footer>COLLECTA · Food collection operations · v0.2.0</footer>
