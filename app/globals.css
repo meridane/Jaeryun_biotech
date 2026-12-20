@@ -156,3 +156,5 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 .nearby-place-info small{font-size:10px;color:#7c8982;overflow-wrap:anywhere;line-height:1.4}
 .nearby-distance{font-size:10px;font-weight:800;color:#168456;white-space:nowrap}
 @media(max-width:760px){.nearby-search-button{min-height:54px;font-size:12px}.nearby-place{padding:13px 10px}.nearby-place-info strong{font-size:12px}}
+
+.nearby-origin{font-size:10px;color:#61766b;background:#f2f7f4;border-radius:8px;padding:8px 10px;margin:0;overflow-wrap:anywhere}
