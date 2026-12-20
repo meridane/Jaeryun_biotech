@@ -92,7 +92,7 @@ export default function CollectaMap({ companies, history, language, active }: { 
           : t("Last collection: —", "마지막 수거: —");
         popup.append(title, date, boxes);
         const info = new kakao.maps.InfoWindow({ content: popup, removable: true });
-        markerNode.addEventListener("click", () => info.open(map, new kakao.maps.Marker({ position })));
+        markerNode.addEventListener("click", () => { info.setPosition(position); info.open(map); });
       });
 
       if (located.length > 1) map.setBounds(bounds);
@@ -106,6 +106,7 @@ export default function CollectaMap({ companies, history, language, active }: { 
     return () => {
       cancelled = true;
       if (map) map = null;
+      if (hostRef.current) hostRef.current.innerHTML = "";
       mapRef.current = null;
     };
   }, [active, companies, history, language]);
