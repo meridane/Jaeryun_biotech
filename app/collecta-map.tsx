@@ -38,7 +38,7 @@ export default function CollectaMap({ companies, history, language, active }: { 
   const markersRef = useRef<any[]>([]);
   const t = (en: string, ko: string) => language === "ko" ? ko : en;
   const flagForCompany = (id: string) => {
-    const flags = ["📍","🚩","🏁","🏴","🇰🇷","🇲🇦","🇯🇵","🇺🇸","🇬🇧","🇫🇷","🇩🇪","🇮🇹"];
+    const flags = ["🏳","🏴","🚩","🏁","🏳️‍🌈","🏴‍☠️"];
     let hash = 0;
     for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) | 0;
     return flags[Math.abs(hash) % flags.length];
