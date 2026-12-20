@@ -6,6 +6,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; latitude: number | null; longitude: number | null; is_active: boolean };
 type Profile = { id: string; display_name: string | null; role: "admin" | "driver"; is_active: boolean };
 type Collection = { id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null } | null; driver: { display_name: string | null } | null };
+type NearbyPlace = { id: string; place_name: string; category_name: string; collecta_category: string; phone: string; address_name: string; road_address_name: string; x: string; y: string; distance: string; place_url: string };
 
 function Icon({ name, size = 20 }: { name: "home" | "truck" | "building" | "history" | "plus" | "map" | "edit" | "logout" | "check" | "search" | "pin" | "boxes"; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
@@ -43,7 +44,7 @@ export default function Home() {
   const [collectionNotes, setCollectionNotes] = useState("");
   const [newCompany, setNewCompany] = useState({ name_ko: "", name_en: "", address: "", phone: "" });
   const [companyLocation, setCompanyLocation] = useState<{ latitude: number; longitude: number } | null>(null);
-  const [locating, setLocating] = useState(false);
+  const [locating, setLocating] = useState(false);\n  const [nearbyPlaces, setNearbyPlaces] = useState<NearbyPlace[]>([]);\n  const [searchingNearby, setSearchingNearby] = useState(false);
   const [showCompanyForm, setShowCompanyForm] = useState(false);
   const [editingCompanyId, setEditingCompanyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -163,6 +164,48 @@ export default function Home() {
     );
   }
 
+  async function findNearbyPlaces() {
+    if (!supabase) return;
+    if (!navigator.geolocation) { setError("Geolocation is not supported by this browser."); return; }
+    setSearchingNearby(true); setNearbyPlaces([]); setError(""); setNotice("");
+    navigator.geolocation.getCurrentPosition(async (position) => {
+      const latitude = position.coords.latitude;
+      const longitude = position.coords.longitude;
+      setCompanyLocation({ latitude, longitude });
+      try {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !sessionData.session?.access_token) throw new Error("Please sign in again to search nearby places.");
+        const response = await fetch(`/api/nearby-places?lat=${latitude}&lng=${longitude}`, {
+          headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Nearby search failed.");
+        setNearbyPlaces((payload.places ?? []) as NearbyPlace[]);
+        if ((payload.places ?? []).length === 0) setNotice("No matching places found within 200 metres.");
+      } catch (searchError) {
+        setError(searchError instanceof Error ? searchError.message : "Nearby search failed.");
+      } finally {
+        setSearchingNearby(false);
+      }
+    }, (geoError) => {
+      setError(geoError.code === 1 ? "Location permission was denied. Allow location access in your browser." : "Unable to get your location. Try again.");
+      setSearchingNearby(false);
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+
+  function selectNearbyPlace(place: NearbyPlace) {
+    setNewCompany({
+      name_ko: place.place_name,
+      name_en: "",
+      address: place.road_address_name || place.address_name,
+      phone: place.phone || "",
+    });
+    setCompanyLocation({ latitude: Number(place.y), longitude: Number(place.x) });
+    setNearbyPlaces([]);
+    setNotice(`Selected: ${place.place_name}`);
+    setError("");
+  }
+
   const filteredCompanies = companies.filter((company) => {
     const term = query.trim().toLowerCase();
     return !term || [company.name_ko ?? "", company.name_en ?? "", company.address, company.phone ?? ""].some((value) => value.toLowerCase().includes(term));
@@ -195,7 +238,21 @@ export default function Home() {
           <div className="company-list">{filteredCompanies.map((c) => <article className="company-row" key={c.id}><div className="company-avatar">{(c.name_ko || c.name_en || "?").slice(0,1)}</div><div className="company-info"><strong>{c.name_ko || c.name_en || "Unnamed company"}</strong>{c.name_en && <span>{c.name_en}</span>}<small>{c.address}</small>{c.phone && <small>{c.phone}</small>}<div className="company-actions">{profile?.role === "admin" && <button type="button" className="icon-action edit-action" aria-label="Edit company" title="Edit company" onClick={() => startEditCompany(c)}><Icon name="edit" size={17} /></button>}<a className="text-button" href={c.latitude !== null && c.longitude !== null ? `https://map.kakao.com/link/map/${encodeURIComponent(c.name_ko || c.name_en || "Company")},${c.latitude},${c.longitude}` : `https://map.kakao.com/link/search/${encodeURIComponent(c.address)}`} target="_blank" rel="noopener noreferrer" aria-label="Open KakaoMap" title="Open KakaoMap"><Icon name="map" size={17} /></a></div></div><span className="active-dot" /></article>)}
           {filteredCompanies.length === 0 && <div className="empty-state"><strong>No companies found</strong><p>Add companies from the administrator account.</p></div>}</div>
           {profile?.role === "admin" && <button className="secondary-button add-company-button" onClick={() => setShowCompanyForm((v) => !v)}><Icon name="plus" size={18} />{showCompanyForm ? "Close" : "Add company · 업체 추가"}</button>}
-          {(showCompanyForm || editingCompanyId) && profile?.role === "admin" && <form className="stack-form company-form" onSubmit={editingCompanyId ? updateCompany : saveCompany}><label>Korean name (optional)<input className="search-input" value={newCompany.name_ko} onChange={(e) => setNewCompany({...newCompany,name_ko:e.target.value})} /></label><label>English name<input className="search-input" value={newCompany.name_en} onChange={(e) => setNewCompany({...newCompany,name_en:e.target.value})} /></label><label>Address<input className="search-input" value={newCompany.address} onChange={(e) => setNewCompany({...newCompany,address:e.target.value})} placeholder="Enter address or use GPS location" /></label><button type="button" className="secondary-button" onClick={useCurrentLocation} disabled={locating}>{locating ? "Getting location…" : "＋ Use current location / 현재 위치 추가"}</button>{companyLocation && <p className="small">GPS location saved: {companyLocation.latitude.toFixed(6)}, {companyLocation.longitude.toFixed(6)}</p>}<label>Phone<input className="search-input" value={newCompany.phone} onChange={(e) => setNewCompany({...newCompany,phone:e.target.value})} /></label><div className="company-actions"><button className="primary-button" disabled={saving}>{saving ? "Saving…" : editingCompanyId ? "Update company" : "Save company"}</button><button type="button" className="secondary-button" onClick={() => { setEditingCompanyId(null); setShowCompanyForm(false); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "" }); setCompanyLocation(null); }}>Cancel</button></div></form>}
+          {(showCompanyForm || editingCompanyId) && profile?.role === "admin" && <form className="stack-form company-form" onSubmit={editingCompanyId ? updateCompany : saveCompany}><label>Korean name (optional)<input className="search-input" value={newCompany.name_ko} onChange={(e) => setNewCompany({...newCompany,name_ko:e.target.value})} /></label><label>English name<input className="search-input" value={newCompany.name_en} onChange={(e) => setNewCompany({...newCompany,name_en:e.target.value})} /></label><label>Address<input className="search-input" value={newCompany.address} onChange={(e) => setNewCompany({...newCompany,address:e.target.value})} placeholder="Enter address or use GPS location" /></label>
+          {!editingCompanyId && <div className="nearby-search-block">
+            <button type="button" className="nearby-search-button" onClick={findNearbyPlaces} disabled={searchingNearby}>
+              <Icon name="pin" size={19} />{searchingNearby ? "Searching within 200 m…" : "Find nearby businesses · 주변 업체 찾기"}
+            </button>
+            <p className="nearby-hint">Hospitals · Schools · Restaurants · Public offices · Cafes · 200 m</p>
+            {nearbyPlaces.length > 0 && <div className="nearby-results"><div className="nearby-results-heading">Nearby places <span>{nearbyPlaces.length} found</span></div>
+              {nearbyPlaces.map((place) => <button type="button" className="nearby-place" key={place.id} onClick={() => selectNearbyPlace(place)}>
+                <span className="nearby-place-icon"><Icon name="building" size={18} /></span>
+                <span className="nearby-place-info"><strong>{place.place_name}</strong><small>{place.collecta_category} · {place.road_address_name || place.address_name}</small></span>
+                <span className="nearby-distance">{Number(place.distance)} m</span>
+              </button>)}
+            </div>}
+          </div>}
+          <button type="button" className="secondary-button" onClick={useCurrentLocation} disabled={locating}>{locating ? "Getting location…" : "＋ Use current location / 현재 위치 추가"}</button>{companyLocation && <p className="small">GPS location saved: {companyLocation.latitude.toFixed(6)}, {companyLocation.longitude.toFixed(6)}</p>}<label>Phone<input className="search-input" value={newCompany.phone} onChange={(e) => setNewCompany({...newCompany,phone:e.target.value})} /></label><div className="company-actions"><button className="primary-button" disabled={saving}>{saving ? "Saving…" : editingCompanyId ? "Update company" : "Save company"}</button><button type="button" className="secondary-button" onClick={() => { setEditingCompanyId(null); setShowCompanyForm(false); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "" }); setCompanyLocation(null); }}>Cancel</button></div></form>}
         </section>
       </div>
       <section className="panel history-panel tab-panel tab-history"><div className="panel-heading"><div className="section-icon purple-icon"><Icon name="history" size={21} /></div><div><h2>Collection history</h2><p className="muted">Latest entries from the shared team history.</p></div></div>
