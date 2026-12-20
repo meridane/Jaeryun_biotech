@@ -79,6 +79,8 @@ export async function GET(request: NextRequest) {
 
   const lat = Number(request.nextUrl.searchParams.get("lat"));
   const lng = Number(request.nextUrl.searchParams.get("lng"));
+  const requestedRadius = Number(request.nextUrl.searchParams.get("radius") ?? "200");
+  const radius = Number.isInteger(requestedRadius) ? Math.min(1000, Math.max(0, requestedRadius)) : 200;
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
     return NextResponse.json({ error: "Valid GPS coordinates are required." }, { status: 400 });
   }
@@ -89,7 +91,7 @@ export async function GET(request: NextRequest) {
       url.searchParams.set("category_group_code", category.code);
       url.searchParams.set("x", String(lng));
       url.searchParams.set("y", String(lat));
-      url.searchParams.set("radius", "200");
+      url.searchParams.set("radius", String(radius));
       url.searchParams.set("sort", "distance");
       url.searchParams.set("size", "15");
       const documents = await kakaoSearch(url, kakaoKey);
@@ -113,7 +115,7 @@ export async function GET(request: NextRequest) {
     for (const places of batches) {
       for (const place of places) {
         const distance = Number(place.distance);
-        if (!Number.isFinite(distance) || distance > 200) continue;
+        if (!Number.isFinite(distance) || distance > radius) continue;
         const existing = unique.get(place.id);
         if (!existing || (!existing.category_group_name && place.category_group_name)) {
           unique.set(place.id, place);
@@ -123,7 +125,7 @@ export async function GET(request: NextRequest) {
     const places = Array.from(unique.values()).sort((a, b) => Number(a.distance) - Number(b.distance));
     return NextResponse.json({
       places,
-      radius: 200,
+      radius,
       origin: { latitude: lat, longitude: lng },
       total: places.length,
       searchMode: "category-and-korean-keywords",
