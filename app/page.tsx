@@ -8,7 +8,7 @@ type Profile = { id: string; display_name: string | null; role: "admin" | "drive
 type Collection = { id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null } | null; driver: { display_name: string | null } | null };
 type NearbyPlace = { id: string; place_name: string; category_name: string; collecta_category: string; phone: string; address_name: string; road_address_name: string; x: string; y: string; distance: string; place_url: string };
 
-function Icon({ name, size = 20 }: { name: "home" | "truck" | "building" | "history" | "plus" | "map" | "edit" | "logout" | "check" | "search" | "pin" | "boxes"; size?: number }) {
+function Icon({ name, size = 20 }: { name: "home" | "truck" | "building" | "history" | "plus" | "map" | "edit" | "logout" | "check" | "search" | "pin" | "boxes" | "hospital" | "school" | "restaurant" | "government" | "cafe" | "bakery" | "childcare" | "academy"; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
     home: <><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></>,
     truck: <><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.8"/><circle cx="17.5" cy="18" r="1.8"/></>,
@@ -21,9 +21,30 @@ function Icon({ name, size = 20 }: { name: "home" | "truck" | "building" | "hist
     check: <path d="m5 12 4 4L19 6"/>,
     search: <><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></>,
     pin: <><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,
-    boxes: <><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 8 9 5 9-5M3 8v9l9 5 9-5V8M12 13v9"/></>
+    boxes: <><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 8 9 5 9-5M3 8v9l9 5 9-5V8M12 13v9"/></>,
+    hospital: <><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M9 21v-4h6v4M12 7v6m-3-3h6M8 15h.01M16 15h.01"/></>,
+    school: <><path d="m3 9 9-6 9 6-9 6-9-6Z"/><path d="M6 11v6c3 3 9 3 12 0v-6M21 9v7"/></>,
+    restaurant: <><path d="M7 3v7m-3-7v4a3 3 0 0 0 6 0V3M7 10v11M17 3v18m0-18c-3 3-3 7 0 9"/></>,
+    government: <><path d="M3 9h18L12 3 3 9ZM5 10v8m4-8v8m6-8v8m4-8v8M3 21h18M2 18h20"/></>,
+    cafe: <><path d="M4 8h13v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8ZM17 10h2a2 2 0 1 1 0 4h-2M7 3v2m4-2v2m4-2v2"/></>,
+    bakery: <><path d="M4 11a8 8 0 0 1 16 0v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7Z"/><path d="M8 11V8m4 3V6m4 5V8"/></>,
+    childcare: <><circle cx="12" cy="8" r="4"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7M10 8h.01M14 8h.01"/></>,
+    academy: <><path d="m3 9 9-6 9 6-9 6-9-6Z"/><path d="M7 12v5c3 2 7 2 10 0v-5"/></>
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
+}
+
+function nearbyIcon(place: NearbyPlace): "hospital" | "school" | "restaurant" | "government" | "cafe" | "bakery" | "childcare" | "academy" | "building" {
+  const text = `${place.collecta_category} ${place.category_name} ${place.place_name}`.toLowerCase();
+  if (/병원|의원|hospital|clinic|약국/.test(text)) return "hospital";
+  if (/어린이집|유치원|childcare|kindergarten/.test(text)) return "childcare";
+  if (/학교|초등|중학교|고등학교|대학교|school|university/.test(text)) return "school";
+  if (/학원|academy|교육원/.test(text)) return "academy";
+  if (/관공서|주민센터|시청|구청|행정복지|공공기관|government|public institution/.test(text)) return "government";
+  if (/빵집|베이커리|bakery/.test(text)) return "bakery";
+  if (/카페|커피|cafe|coffee/.test(text)) return "cafe";
+  if (/음식점|식당|restaurant|음식/.test(text)) return "restaurant";
+  return "building";
 }
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -253,7 +274,7 @@ export default function Home() {
             {nearbySearchOrigin && <p className="nearby-origin">GPS used: {nearbySearchOrigin.latitude.toFixed(6)}, {nearbySearchOrigin.longitude.toFixed(6)} · accuracy ±{Math.round(nearbySearchOrigin.accuracy)} m</p>}
             {nearbyPlaces.length > 0 && <div className="nearby-results"><div className="nearby-results-heading">Nearby places <span>{nearbyPlaces.length} found</span></div>
               {nearbyPlaces.map((place) => <button type="button" className="nearby-place" key={place.id} onClick={() => selectNearbyPlace(place)}>
-                <span className="nearby-place-icon"><Icon name="building" size={18} /></span>
+                <span className={`nearby-place-icon nearby-icon-${nearbyIcon(place)}`}><Icon name={nearbyIcon(place)} size={19} /></span>
                 <span className="nearby-place-info"><strong>{place.place_name}</strong><small>{place.collecta_category} · {place.road_address_name || place.address_name}</small></span>
                 <span className="nearby-distance">{Number(place.distance)} m</span>
               </button>)}
