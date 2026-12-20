@@ -1,30 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-type Company = {
-  id: string;
-  name_ko: string;
-  name_en: string | null;
-  address: string;
-  phone: string | null;
-  is_active: boolean;
-};
-
-type Profile = {
-  id: string;
-  display_name: string | null;
-  role: "admin" | "driver";
-  is_active: boolean;
-};
+type Company = { id: string; name_ko: string; name_en: string | null; address: string; phone: string | null; is_active: boolean };
+type Profile = { id: string; display_name: string | null; role: "admin" | "driver"; is_active: boolean };
+type Collection = { id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string; name_en: string | null } | null; driver: { display_name: string | null } | null };
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
 function getSupabase(): SupabaseClient | null {
-  if (!supabaseUrl || !supabaseKey) return null;
-  return createClient(supabaseUrl, supabaseKey);
+  return supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
 }
 
 export default function Home() {
@@ -32,160 +18,129 @@ export default function Home() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [history, setHistory] = useState<Collection[]>([]);
   const [query, setQuery] = useState("");
+  const [selectedCompany, setSelectedCompany] = useState("");
+  const [boxCount, setBoxCount] = useState("1");
+  const [collectionNotes, setCollectionNotes] = useState("");
+  const [newCompany, setNewCompany] = useState({ name_ko: "", name_en: "", address: "", phone: "" });
+  const [showCompanyForm, setShowCompanyForm] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
-  async function loadWorkspace(client: SupabaseClient) {
+  const loadWorkspace = useCallback(async (client: SupabaseClient) => {
     const { data: userData, error: userError } = await client.auth.getUser();
     if (userError || !userData.user) {
-      setUserEmail(null);
-      setProfile(null);
-      setCompanies([]);
-      setLoading(false);
-      return;
+      setUserEmail(null); setProfile(null); setCompanies([]); setHistory([]); setLoading(false); return;
     }
-
     setUserEmail(userData.user.email ?? null);
-
-    const [{ data: profileData, error: profileError }, { data: companyData, error: companyError }] =
-      await Promise.all([
-        client.from("profiles").select("id, display_name, role, is_active").eq("id", userData.user.id).maybeSingle(),
-        client.from("companies").select("id, name_ko, name_en, address, phone, is_active").eq("is_active", true).order("name_ko")
-      ]);
-
-    if (profileError) setError(profileError.message);
-    else setProfile(profileData as Profile | null);
-
-    if (companyError) setError(companyError.message);
-    else setCompanies((companyData ?? []) as Company[]);
-
+    const [{ data: profileData, error: profileError }, { data: companyData, error: companyError }, { data: historyData, error: historyError }] = await Promise.all([
+      client.from("profiles").select("id, display_name, role, is_active").eq("id", userData.user.id).maybeSingle(),
+      client.from("companies").select("id, name_ko, name_en, address, phone, is_active").eq("is_active", true).order("name_ko"),
+      client.from("collections").select("id, box_count, collected_at, notes, company:companies(name_ko,name_en), driver:profiles!collections_driver_id_fkey(display_name)").order("collected_at", { ascending: false }).limit(12)
+    ]);
+    if (profileError) setError(profileError.message); else setProfile(profileData as Profile | null);
+    if (companyError) setError(companyError.message); else {
+      const rows = (companyData ?? []) as Company[];
+      setCompanies(rows);
+      setSelectedCompany((current) => current || rows[0]?.id || "");
+    }
+    if (historyError) setError(historyError.message); else setHistory((historyData ?? []) as unknown as Collection[]);
     setLoading(false);
-  }
+  }, []);
 
   useEffect(() => {
-    if (!supabase) {
-      setLoading(false);
-      return;
-    }
-
+    if (!supabase) { setLoading(false); return; }
     void loadWorkspace(supabase);
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       setUserEmail(session?.user.email ?? null);
-      if (session?.user) {
-        window.setTimeout(() => void loadWorkspace(supabase), 0);
-      } else {
-        setProfile(null);
-        setCompanies([]);
-      }
+      if (session?.user) window.setTimeout(() => void loadWorkspace(supabase), 0);
+      else { setProfile(null); setCompanies([]); setHistory([]); }
     });
-
     return () => listener.subscription.unsubscribe();
-  }, [supabase]);
+  }, [supabase, loadWorkspace]);
 
   async function signIn() {
     if (!supabase) return;
     setError("");
-    const { error: authError } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: window.location.origin }
-    });
+    const { error: authError } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
     if (authError) setError(authError.message);
   }
-
   async function signOut() {
     if (!supabase) return;
-    await supabase.auth.signOut();
-    setUserEmail(null);
-    setProfile(null);
-    setCompanies([]);
+    await supabase.auth.signOut(); setUserEmail(null); setProfile(null); setCompanies([]); setHistory([]);
+  }
+  async function saveCollection(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || !profile || profile.role !== "driver" && profile.role !== "admin") return;
+    if (!profile.is_active) { setError("Your account is inactive. Contact the administrator."); return; }
+    const count = Number(boxCount);
+    if (!selectedCompany || !Number.isInteger(count) || count < 1) { setError("Choose a company and enter a valid box count."); return; }
+    setSaving(true); setError(""); setNotice("");
+    const { error: insertError } = await supabase.from("collections").insert({
+      company_id: selectedCompany, driver_id: profile.id, box_count: count,
+      notes: collectionNotes.trim() || null
+    });
+    if (insertError) setError(insertError.message);
+    else { setNotice("Collection saved successfully · Collecte enregistrée."); setBoxCount("1"); setCollectionNotes(""); await loadWorkspace(supabase); }
+    setSaving(false);
+  }
+  async function saveCompany(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || profile?.role !== "admin" || !profile.is_active) return;
+    if (!newCompany.name_ko.trim() || !newCompany.address.trim()) { setError("Korean company name and address are required."); return; }
+    setSaving(true); setError(""); setNotice("");
+    const { error: insertError } = await supabase.from("companies").insert({
+      name_ko: newCompany.name_ko.trim(), name_en: newCompany.name_en.trim() || null,
+      address: newCompany.address.trim(), phone: newCompany.phone.trim() || null,
+      created_by: profile.id, updated_by: profile.id
+    });
+    if (insertError) setError(insertError.message);
+    else { setNotice("Company added successfully · 업체가 추가되었습니다."); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "" }); setShowCompanyForm(false); await loadWorkspace(supabase); }
+    setSaving(false);
   }
 
   const filteredCompanies = companies.filter((company) => {
     const term = query.trim().toLowerCase();
-    if (!term) return true;
-    return [company.name_ko, company.name_en ?? "", company.address, company.phone ?? ""]
-      .some((value) => value.toLowerCase().includes(term));
+    return !term || [company.name_ko, company.name_en ?? "", company.address, company.phone ?? ""].some((value) => value.toLowerCase().includes(term));
   });
+  const selected = companies.find((company) => company.id === selectedCompany);
 
-  if (!supabase) {
-    return (
-      <main className="setup-screen">
-        <section className="setup-card">
-          <div className="brand-mark">C</div>
-          <p className="eyebrow">COLLECTION OPERATIONS</p>
-          <h1>COLLECTA</h1>
-          <p className="muted">The web application is deployed. Connect its environment variables to Supabase to activate sign-in and live company data.</p>
-          <div className="notice">
-            <strong>Configuration required</strong>
-            <span>Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in Vercel → Project Settings → Environment Variables, then redeploy.</span>
-          </div>
-          <p className="small">Supabase project: iwfgtthjrppkagaopxtv</p>
+  if (!supabase) return <main className="setup-screen"><section className="setup-card"><div className="brand-mark">C</div><p className="eyebrow">COLLECTION OPERATIONS</p><h1>COLLECTA</h1><p className="muted">Connect the Supabase environment variables in Vercel to activate the application.</p><div className="notice"><strong>Configuration required</strong><span>Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in Vercel → Project Settings → Environment Variables, then redeploy.</span></div></section></main>;
+  if (loading) return <main className="center-screen"><div className="loader" /><p>Loading COLLECTA…</p></main>;
+  if (!userEmail) return <main className="setup-screen"><section className="setup-card"><div className="brand-mark">C</div><p className="eyebrow">FOOD COLLECTION MANAGEMENT</p><h1>COLLECTA</h1><p className="muted">One shared workspace for your collection team.</p><button className="primary-button full-button" onClick={signIn}>Continue with Google</button>{error && <p className="error">{error}</p>}<p className="small">Secure sign-in · 한국어 / English</p></section></main>;
+
+  return <main className="app-shell">
+    <header className="topbar"><div className="brand"><div className="brand-mark small-mark">C</div><span>COLLECTA</span></div><div className="account"><span className="account-email">{userEmail}</span><button className="text-button" onClick={signOut}>Sign out</button></div></header>
+    <section className="content">
+      <div className="welcome-row"><div><p className="eyebrow">COLLECTION WORKSPACE</p><h1>Company list</h1><p className="muted">공통 거래처 목록 · Shared company directory</p></div><span className="role-pill">{profile?.role ?? "pending"}{profile?.is_active === false ? " · inactive" : ""}</span></div>
+      {profile?.is_active === false && <div className="notice warning"><strong>Account inactive</strong><span>Please contact the COLLECTA administrator to activate your account.</span></div>}
+      {error && <div className="notice warning">{error}</div>}{notice && <div className="notice"><strong>{notice}</strong></div>}
+      <div className="stats-grid"><article className="stat-card"><span>Active companies · 활성 업체</span><strong>{companies.length}</strong></article><article className="stat-card"><span>Recent collections · 최근 수거</span><strong>{history.length}</strong></article></div>
+      <div className="workspace-grid">
+        <section className="panel"><div className="panel-heading"><div><h2>Record a collection</h2><p className="muted">수거 등록 · Save a new collection</p></div></div>
+          <form className="stack-form" onSubmit={saveCollection}>
+            <label>Company / 업체<select className="search-input" value={selectedCompany} onChange={(e) => setSelectedCompany(e.target.value)} required><option value="">Select a company</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.name_ko}{c.name_en ? " · " + c.name_en : ""}</option>)}</select></label>
+            <label>Number of boxes / 수거 박스 수<input className="search-input" type="number" min="1" step="1" value={boxCount} onChange={(e) => setBoxCount(e.target.value)} required /></label>
+            <label>Notes / 메모 <textarea className="search-input notes-input" value={collectionNotes} onChange={(e) => setCollectionNotes(e.target.value)} placeholder="Optional notes…" /></label>
+            <button className="primary-button" disabled={saving || !profile?.is_active || companies.length === 0}>{saving ? "Saving…" : "Save collection · 수거 저장"}</button>
+          </form>
+          {companies.length === 0 && <p className="small">No active companies are registered yet.</p>}
         </section>
-      </main>
-    );
-  }
-
-  if (loading) {
-    return <main className="center-screen"><div className="loader" /><p>Loading COLLECTA…</p></main>;
-  }
-
-  if (!userEmail) {
-    return (
-      <main className="setup-screen">
-        <section className="setup-card">
-          <div className="brand-mark">C</div>
-          <p className="eyebrow">FOOD COLLECTION MANAGEMENT</p>
-          <h1>COLLECTA</h1>
-          <p className="muted">One shared workspace for your collection team.</p>
-          <button className="primary-button full-button" onClick={signIn}>Continue with Google</button>
-          {error && <p className="error">{error}</p>}
-          <p className="small">Secure sign-in · Korean / English</p>
+        <section className="panel"><div className="panel-heading"><div><h2>Companies</h2><p className="muted">Search the shared company directory.</p></div><span className="count">{filteredCompanies.length}</span></div>
+          <input className="search-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search / 업체 검색…" />
+          <div className="company-list">{filteredCompanies.map((c) => <article className="company-row" key={c.id}><div className="company-avatar">{c.name_ko.slice(0,1)}</div><div className="company-info"><strong>{c.name_ko}</strong>{c.name_en && <span>{c.name_en}</span>}<small>{c.address}</small>{c.phone && <small>{c.phone}</small>}</div><span className="active-dot" /></article>)}
+          {filteredCompanies.length === 0 && <div className="empty-state"><strong>No companies found</strong><p>Add companies from the administrator account.</p></div>}</div>
+          {profile?.role === "admin" && <button className="secondary-button" onClick={() => setShowCompanyForm((v) => !v)}>{showCompanyForm ? "Close" : "+ Add company · 업체 추가"}</button>}
+          {showCompanyForm && profile?.role === "admin" && <form className="stack-form company-form" onSubmit={saveCompany}><label>Korean name *<input className="search-input" value={newCompany.name_ko} onChange={(e) => setNewCompany({...newCompany,name_ko:e.target.value})} required /></label><label>English name<input className="search-input" value={newCompany.name_en} onChange={(e) => setNewCompany({...newCompany,name_en:e.target.value})} /></label><label>Address *<input className="search-input" value={newCompany.address} onChange={(e) => setNewCompany({...newCompany,address:e.target.value})} required /></label><label>Phone<input className="search-input" value={newCompany.phone} onChange={(e) => setNewCompany({...newCompany,phone:e.target.value})} /></label><button className="primary-button" disabled={saving}>{saving ? "Saving…" : "Save company"}</button></form>}
         </section>
-      </main>
-    );
-  }
-
-  return (
-    <main className="app-shell">
-      <header className="topbar">
-        <div className="brand"><div className="brand-mark small-mark">C</div><span>COLLECTA</span></div>
-        <div className="account"><span className="account-email">{userEmail}</span><button className="text-button" onClick={signOut}>Sign out</button></div>
-      </header>
-
-      <section className="content">
-        <div className="welcome-row">
-          <div><p className="eyebrow">COLLECTION WORKSPACE</p><h1>Company list</h1><p className="muted">공통 거래처 목록 · Shared company directory</p></div>
-          <span className="role-pill">{profile?.role ?? "pending"} {profile?.is_active === false ? "· inactive" : ""}</span>
-        </div>
-
-        {profile?.is_active === false && <div className="notice warning"><strong>Account inactive</strong><span>Please contact the COLLECTA administrator to activate your account.</span></div>}
-        {error && <div className="notice warning">{error}</div>}
-
-        <div className="stats-grid">
-          <article className="stat-card"><span>Active companies</span><strong>{companies.length}</strong></article>
-          <article className="stat-card"><span>Signed-in account</span><strong className="stat-status">Connected</strong></article>
-        </div>
-
-        <section className="panel">
-          <div className="panel-heading"><div><h2>Companies</h2><p className="muted">Search by name, address or phone number.</p></div><span className="count">{filteredCompanies.length}</span></div>
-          <input className="search-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search companies / 업체 검색…" />
-          {filteredCompanies.length === 0 ? (
-            <div className="empty-state"><div className="empty-icon">⌕</div><strong>{companies.length === 0 ? "No companies yet" : "No matching companies"}</strong><p>{companies.length === 0 ? "Companies added by the administrator will appear here." : "Try another search term."}</p></div>
-          ) : (
-            <div className="company-list">
-              {filteredCompanies.map((company) => (
-                <article className="company-row" key={company.id}>
-                  <div className="company-avatar">{company.name_ko.slice(0, 1)}</div>
-                  <div className="company-info"><strong>{company.name_ko}</strong>{company.name_en && <span>{company.name_en}</span>}<small>{company.address}</small>{company.phone && <small>{company.phone}</small>}</div>
-                  <span className="active-dot" title="Active" />
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-        <footer>COLLECTA · Food collection operations · v0.1.0</footer>
+      </div>
+      <section className="panel history-panel"><div className="panel-heading"><div><h2>Collection history</h2><p className="muted">Latest entries from the shared team history.</p></div></div>
+        {history.length === 0 ? <div className="empty-state"><strong>No collections recorded yet</strong><p>Saved collections will appear here.</p></div> : <div className="history-list">{history.map((item) => <article className="history-row" key={item.id}><div className="history-main"><strong>{item.company?.name_ko ?? "Company"}</strong><small>{item.driver?.display_name ?? "Driver"} · {new Date(item.collected_at).toLocaleString()}</small>{item.notes && <small>{item.notes}</small>}</div><span className="count">{item.box_count} boxes</span></article>)}</div>}
       </section>
-    </main>
-  );
+      <footer>COLLECTA · Food collection operations · v0.2.0</footer>
+    </section>
+  </main>;
 }
