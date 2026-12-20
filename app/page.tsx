@@ -336,7 +336,7 @@ export default function Home() {
       name_en: "",
       address: place.road_address_name || place.address_name,
       phone: place.phone || "",
-      category: nearbyIcon(place) as CompanyCategory,
+      category: (nearbyIcon(place) === "building" ? "other" : nearbyIcon(place)) as CompanyCategory,
     });
     setCompanyLocation({ latitude: Number(place.y), longitude: Number(place.x) });
     setNearbyPlaces([]);
