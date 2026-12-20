@@ -5,7 +5,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; latitude: number | null; longitude: number | null; is_active: boolean };
 type Profile = { id: string; display_name: string | null; role: "admin" | "driver"; is_active: boolean };
-type Collection = { id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null } | null; driver: { display_name: string | null } | null };
+type Collection = { id: string; company_id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null } | null; driver: { display_name: string | null } | null };
 type NearbyPlace = { id: string; place_name: string; category_name: string; collecta_category: string; phone: string; address_name: string; road_address_name: string; x: string; y: string; distance: string; place_url: string };
 
 function Icon({ name, size = 20 }: { name: "home" | "truck" | "building" | "history" | "plus" | "map" | "edit" | "logout" | "check" | "search" | "pin" | "boxes" | "hospital" | "school" | "restaurant" | "government" | "cafe" | "bakery" | "childcare" | "academy" | "locate" | "minus" | "camera" | "image"; size?: number }) {
@@ -63,6 +63,7 @@ export default function Home() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [history, setHistory] = useState<Collection[]>([]);
+  const [historyPeriod, setHistoryPeriod] = useState<"7" | "30" | "90" | "all">("30");
   const [query, setQuery] = useState("");
   const [selectedCompany, setSelectedCompany] = useState("");
   const [boxCount, setBoxCount] = useState("1");
@@ -95,18 +96,28 @@ export default function Home() {
       setUserEmail(null); setProfile(null); setCompanies([]); setHistory([]); setLoading(false); return;
     }
     setUserEmail(userData.user.email ?? null);
-    const [{ data: profileData, error: profileError }, { data: companyData, error: companyError }, { data: historyData, error: historyError }] = await Promise.all([
+    const [{ data: profileData, error: profileError }, { data: companyData, error: companyError }] = await Promise.all([
       client.from("profiles").select("id, display_name, role, is_active").eq("id", userData.user.id).maybeSingle(),
-      client.from("companies").select("id, name_ko, name_en, address, phone, latitude, longitude, is_active").eq("is_active", true).order("name_ko"),
-      client.from("collections").select("id, box_count, collected_at, notes, company:companies(name_ko,name_en), driver:profiles!collections_driver_id_fkey(display_name)").order("collected_at", { ascending: false }).limit(12)
+      client.from("companies").select("id, name_ko, name_en, address, phone, latitude, longitude, is_active").eq("is_active", true).order("name_ko")
     ]);
+    let allHistory: Collection[] = [];
+    let historyError: { message: string } | null = null;
+    for (let start = 0; ; start += 1000) {
+      const { data, error: pageError } = await client.from("collections")
+        .select("id, company_id, box_count, collected_at, notes, company:companies(name_ko,name_en), driver:profiles!collections_driver_id_fkey(display_name)")
+        .order("collected_at", { ascending: false }).range(start, start + 999);
+      if (pageError) { historyError = pageError; break; }
+      const page = (data ?? []) as unknown as Collection[];
+      allHistory = allHistory.concat(page);
+      if (page.length < 1000) break;
+    }
     if (profileError) setError(profileError.message); else setProfile(profileData as Profile | null);
     if (companyError) setError(companyError.message); else {
       const rows = (companyData ?? []) as Company[];
       setCompanies(rows);
       setSelectedCompany((current) => current || rows[0]?.id || "");
     }
-    if (historyError) setError(historyError.message); else setHistory((historyData ?? []) as unknown as Collection[]);
+    if (historyError) setError(historyError.message); else setHistory(allHistory);
     setLoading(false);
   }, []);
 
@@ -324,6 +335,23 @@ export default function Home() {
     return !term || [company.name_ko ?? "", company.name_en ?? "", company.address, company.phone ?? ""].some((value) => value.toLowerCase().includes(term));
   });
   const selected = companies.find((company) => company.id === selectedCompany);
+  const historyCutoff = historyPeriod === "all" ? null : Date.now() - Number(historyPeriod) * 24 * 60 * 60 * 1000;
+  const periodHistory = history.filter((item) => !historyCutoff || new Date(item.collected_at).getTime() >= historyCutoff);
+  const totalBoxes = periodHistory.reduce((sum, item) => sum + Number(item.box_count || 0), 0);
+  const activeCollectionDays = new Set(periodHistory.map((item) => new Date(item.collected_at).toLocaleDateString("en-CA"))).size;
+  const averageBoxes = periodHistory.length ? totalBoxes / periodHistory.length : 0;
+  const companyTotals = Object.values(periodHistory.reduce<Record<string, {name:string; collections:number; boxes:number}>>((acc, item) => {
+    const key = item.company_id || item.company?.name_en || item.company?.name_ko || "unknown";
+    if (!acc[key]) acc[key] = { name: item.company?.name_ko || item.company?.name_en || "Company", collections: 0, boxes: 0 };
+    acc[key].collections += 1; acc[key].boxes += Number(item.box_count || 0); return acc;
+  }, {})).sort((a,b) => b.boxes - a.boxes).slice(0,5);
+  const chartDays = Array.from({length: historyPeriod === "7" ? 7 : 7}, (_, i) => {
+    const date = new Date(); date.setHours(0,0,0,0); date.setDate(date.getDate() - (6-i));
+    const key = date.toLocaleDateString("en-CA");
+    const dayItems = periodHistory.filter((item) => new Date(item.collected_at).toLocaleDateString("en-CA") === key);
+    return { key, label: date.toLocaleDateString("en", {weekday:"short"}), collections: dayItems.length, boxes: dayItems.reduce((sum,item) => sum + Number(item.box_count || 0),0) };
+  });
+  const maxDailyBoxes = Math.max(1, ...chartDays.map((day) => day.boxes));
 
   if (!supabase) return <main className="setup-screen"><section className="setup-card"><div className="brand-mark">C</div><p className="eyebrow">COLLECTION OPERATIONS</p><h1>COLLECTA</h1><p className="muted">Connect the Supabase environment variables in Vercel to activate the application.</p><div className="notice"><strong>Configuration required</strong><span>Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in Vercel → Project Settings → Environment Variables, then redeploy.</span></div></section></main>;
   if (loading) return <main className="center-screen"><div className="loader" /><p>Loading COLLECTA…</p></main>;
@@ -380,8 +408,26 @@ export default function Home() {
           <button type="button" className="secondary-button" onClick={useCurrentLocation} disabled={locating}>{locating ? "Getting location…" : "＋ Use current location / 현재 위치 추가"}</button>{companyLocation && <p className="small">GPS location saved: {companyLocation.latitude.toFixed(6)}, {companyLocation.longitude.toFixed(6)}</p>}<label>Phone<input className="search-input" value={newCompany.phone} onChange={(e) => setNewCompany({...newCompany,phone:e.target.value})} /></label><div className="company-actions"><button className="primary-button" disabled={saving}>{saving ? "Saving…" : editingCompanyId ? "Update company" : "Save company"}</button><button type="button" className="secondary-button" onClick={() => { setEditingCompanyId(null); setShowCompanyForm(false); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "" }); setCompanyLocation(null); }}>Cancel</button></div></form>}
         </section>
       </div>
-      <section className="panel history-panel tab-panel tab-history"><div className="panel-heading"><div className="section-icon purple-icon"><Icon name="history" size={21} /></div><div><h2>Collection history</h2><p className="muted">Latest entries from the shared team history.</p></div></div>
-        {history.length === 0 ? <div className="empty-state"><strong>No collections recorded yet</strong><p>Saved collections will appear here.</p></div> : <div className="history-list">{history.map((item) => <article className="history-row" key={item.id}><div className="history-main"><strong>{item.company?.name_ko || item.company?.name_en || "Company"}</strong><small>{item.driver?.display_name ?? "Driver"} · {new Date(item.collected_at).toLocaleString()}</small>{item.notes && <small>{item.notes}</small>}</div><span className="count">{item.box_count} boxes</span></article>)}</div>}
+      <section className="history-dashboard tab-panel tab-history">
+        <div className="history-dashboard-heading"><div><p className="eyebrow">PERFORMANCE OVERVIEW</p><h2>Collection analytics</h2><p className="muted">Team activity, collected boxes and company performance.</p></div><div className="period-switch">{(["7","30","90","all"] as const).map((period) => <button type="button" key={period} className={historyPeriod === period ? "active" : ""} onClick={() => setHistoryPeriod(period)}>{period === "all" ? "All time" : ` ${period} days`}</button>)}</div></div>
+        <div className="analytics-kpis">
+          <article className="analytics-kpi"><span className="analytics-kpi-icon kpi-green"><Icon name="truck" size={20}/></span><small>Total collections</small><strong>{periodHistory.length.toLocaleString()}</strong><em>수거 횟수</em></article>
+          <article className="analytics-kpi"><span className="analytics-kpi-icon kpi-orange"><Icon name="boxes" size={20}/></span><small>Total boxes collected</small><strong>{totalBoxes.toLocaleString()}</strong><em>총 수거 박스</em></article>
+          <article className="analytics-kpi"><span className="analytics-kpi-icon kpi-blue"><Icon name="building" size={20}/></span><small>Companies served</small><strong>{new Set(periodHistory.map((item) => item.company_id)).size.toLocaleString()}</strong><em>수거 업체 수</em></article>
+          <article className="analytics-kpi"><span className="analytics-kpi-icon kpi-purple"><Icon name="history" size={20}/></span><small>Average boxes / collection</small><strong>{averageBoxes.toFixed(1)}</strong><em>회당 평균 박스</em></article>
+        </div>
+        <div className="analytics-grid">
+          <article className="analytics-card trend-card"><div className="analytics-card-heading"><div><h3>Daily collection trend</h3><p>Boxes collected over the last 7 days</p></div><span className="trend-total">{chartDays.reduce((sum,day)=>sum+day.boxes,0)} boxes</span></div>
+            <div className="trend-chart">{chartDays.map((day) => <div className="trend-column" key={day.key}><strong>{day.boxes}</strong><div className="trend-bar-track"><span style={{height:`${Math.max(day.boxes ? 5 : 0, day.boxes / maxDailyBoxes * 100)}%`}}/></div><small>{day.label}</small></div>)}</div>
+          </article>
+          <article className="analytics-card top-companies-card"><div className="analytics-card-heading"><div><h3>Top companies</h3><p>Ranked by collected boxes</p></div></div>
+            {companyTotals.length ? <div className="top-company-list">{companyTotals.map((item,index)=><div className="top-company-row" key={item.name}><span className="top-company-rank">{index+1}</span><div className="top-company-info"><strong>{item.name}</strong><div className="company-progress"><span style={{width:`${Math.max(4,item.boxes / Math.max(1,companyTotals[0].boxes)*100)}%`}}/></div></div><b>{item.boxes}<small> boxes</small></b></div>)}</div> : <div className="empty-state">No company data for this period.</div>}
+          </article>
+        </div>
+        <article className="analytics-card recent-history-card"><div className="analytics-card-heading"><div><h3>Collection history</h3><p>{periodHistory.length.toLocaleString()} records in selected period · Latest first</p></div><span className="history-days-active">{activeCollectionDays} active days</span></div>
+          {periodHistory.length === 0 ? <div className="empty-state"><strong>No collections recorded yet</strong><p>Saved collections will appear here.</p></div> : <div className="history-table">{periodHistory.slice(0,100).map((item)=><div className="history-table-row" key={item.id}><div className="history-date">{new Date(item.collected_at).toLocaleDateString()}<small>{new Date(item.collected_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</small></div><div className="history-company"><strong>{item.company?.name_ko || item.company?.name_en || "Company"}</strong><small>{item.driver?.display_name || "Driver"}{item.notes ? ` · ${item.notes}` : ""}</small></div><span className="history-box-badge"><Icon name="boxes" size={15}/>{item.box_count} boxes</span></div>)}</div>}
+          {periodHistory.length > 100 && <p className="history-limit-note">Showing latest 100 records. Analytics include all loaded records.</p>}
+        </article>
       </section>
       {photoCompany && <div className="photo-modal-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) setPhotoCompany(null); }}>
         <section className="photo-modal" role="dialog" aria-modal="true" aria-label="Company photos">
