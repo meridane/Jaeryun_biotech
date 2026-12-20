@@ -321,4 +321,4 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 .collecta-map-popup{display:flex;min-width:160px;flex-direction:column;gap:6px;color:#31483c;font:12px/1.4 Arial,sans-serif}
 .collecta-map-popup strong{font-size:14px;color:#173e2b}
 .collecta-map-popup span{color:#64756b}
-@media(max-width:760px){.collecta-map-canvas{height:calc(100dvh - 255px);min-height:360px}.tab-map{padding:14px}.collecta-map-pin{width:28px;height:28px}}
+@media(max-width:760px){.collecta-map-canvas{height:calc(100dvh - 255px);min-height:360px}.tab-map{padding:14px}.collecta-map-pin{display:grid;width:48px;height:48px;place-items:center;border:3px solid #fff;border-radius:50%;background:#168052;color:#fff;box-shadow:0 3px 12px rgba(20,50,35,.35);font-size:27px;line-height:1;cursor:pointer}}
