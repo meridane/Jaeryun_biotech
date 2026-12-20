@@ -311,7 +311,8 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 
 /* COLLECTA interactive company map */
 .collecta-map-shell{display:flex;flex-direction:column;gap:10px}
-.collecta-map-pin{display:grid;width:52px;height:52px;place-items:center;padding:0;border:2px solid #fff;border-radius:15px;background:#fff;color:#173e2b;box-shadow:0 3px 12px rgba(20,50,35,.28);font-family:Arial,sans-serif;font-size:34px;line-height:1;cursor:pointer}
+.collecta-map-pin{display:grid;width:42px;height:42px;place-items:center;padding:0;border:3px solid #fff;border-radius:50% 50% 50% 12px;transform:rotate(-45deg);background:#168052;color:#fff;box-shadow:0 3px 12px rgba(20,50,35,.28);cursor:pointer}
+.collecta-map-pin-symbol{display:grid;place-items:center;width:100%;height:100%;font:800 15px/1 'DM Sans',sans-serif;transform:rotate(45deg);letter-spacing:-1px}
 .collecta-map-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:800;color:#315c47}
 .collecta-map-summary strong{display:inline-grid;place-items:center;min-width:25px;height:25px;padding:0 7px;border-radius:9px;background:#eaf7ef;color:#168052}
 .collecta-map-summary span{font-size:11px;font-weight:500;color:#7b8d83}
@@ -319,7 +320,13 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 .collecta-map-tag-wrap{background:transparent;border:0}
 .collecta-map-tag{display:inline-block;max-width:180px;padding:6px 10px;border:1px solid #f0c8b4;border-radius:999px;background:#fff;color:#315c47;box-shadow:0 3px 12px rgba(20,50,35,.18);font:700 11px/1.2 Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .collecta-map-tag-wrap.leaflet-div-icon{background:transparent;border:0}
-.collecta-map-popup{display:flex;min-width:160px;flex-direction:column;gap:6px;color:#31483c;font:12px/1.4 Arial,sans-serif}
-.collecta-map-popup strong{font-size:14px;color:#173e2b}
-.collecta-map-popup span{color:#64756b}
-@media(max-width:760px){.collecta-map-canvas{height:calc(100dvh - 255px);min-height:360px}.tab-map{padding:14px}.collecta-map-pin{display:grid;width:48px;height:48px;place-items:center;border:3px solid #fff;border-radius:50%;background:#168052;color:#fff;box-shadow:0 3px 12px rgba(20,50,35,.35);font-size:27px;line-height:1;cursor:pointer}}
+.collecta-map-popup{display:flex;width:min(250px,calc(100vw - 64px));flex-direction:column;gap:9px;padding:13px 14px;border:1px solid #e8eee9;border-radius:14px;background:#fff;color:#31483c;box-shadow:0 8px 28px rgba(20,45,32,.2);font:12px/1.4 'DM Sans','Noto Sans KR',sans-serif}
+.collecta-map-popup-heading{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}
+.collecta-map-popup strong{min-width:0;font-size:14px;line-height:1.4;color:#173e2b;overflow-wrap:anywhere}
+.collecta-map-popup-close{width:25px;height:25px;flex:none;border:0;border-radius:8px;background:#f1f5f2;color:#65756b;font-size:19px;line-height:1}
+.collecta-map-status{align-self:flex-start;padding:4px 8px;border-radius:999px;background:#f2f4f3;color:#718078;font-size:10px;font-weight:700}
+.collecta-map-status.is-active{background:#e8f7ef;color:#168052}
+.collecta-map-popup-details{display:grid;grid-template-columns:1fr auto;gap:5px 12px;padding-top:8px;border-top:1px solid #edf1ee}
+.collecta-map-popup-details small{color:#819087;font-size:10px}
+.collecta-map-popup-details span{color:#40554a;font-size:11px;font-weight:700;text-align:right;overflow-wrap:anywhere}
+@media(max-width:760px){.collecta-map-canvas{height:calc(100dvh - 255px);min-height:360px}.tab-map{padding:14px}.collecta-map-pin{width:40px;height:40px}.collecta-map-popup{width:min(235px,calc(100vw - 76px));padding:12px}.collecta-map-popup strong{font-size:13px}}
