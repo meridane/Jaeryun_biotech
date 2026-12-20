@@ -199,7 +199,7 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 @media(max-width:760px){.location-collect-button{padding:13px;border-radius:15px}.location-collect-icon{width:44px;height:44px}.location-collect-button strong{font-size:12px}.box-count-card{padding:12px}.box-stepper{gap:9px}.box-stepper button{width:40px;height:40px}}
 
 /* Collection notes and photo attachments */
-.collection-camera-row,.company-photo-upload-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;color:#315c47;font-size:12px;font-weight:800}
+.collection-camera-row{display:flex;align-items:center;justify-content:center;padding:12px 0}.company-photo-upload-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;color:#315c47;font-size:12px;font-weight:800}
 .camera-icon-button{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border:1px solid #f3d4c4;border-radius:13px;background:#edf8f1;color:#e66b2e;cursor:pointer;position:relative;transition:background .15s,transform .15s}
 .camera-icon-button:active{transform:scale(.95);background:#dff2e7}
 .camera-icon-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
@@ -300,3 +300,5 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 .company-category-academy{background:#edf4ff;color:#4b78bd}
 .company-category-factory,.company-category-office,.company-category-other{background:#f0f1f3;color:#555d68}
 .company-category-label{font-size:10px!important;color:#e66b2e!important;font-weight:700}
+
+.photo-upload-spinner{width:22px;height:22px;border:3px solid #cfe5d7;border-top-color:#168052;border-radius:50%;display:block;animation:photo-upload-spin .75s linear infinite;pointer-events:none}@keyframes photo-upload-spin{to{transform:rotate(360deg)}}
