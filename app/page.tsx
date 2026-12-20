@@ -101,6 +101,7 @@ export default function Home() {
   const [companyPhotos, setCompanyPhotos] = useState<{name:string;url:string;type:"general"|"box-location"}[]>([]);
   const [loadingCompanyPhotos, setLoadingCompanyPhotos] = useState(false);
   const [uploadingCompanyPhotos, setUploadingCompanyPhotos] = useState(false);
+  const [uploadingCollectionPhotos, setUploadingCollectionPhotos] = useState(false);
   const [newCompany, setNewCompany] = useState({ name_ko: "", name_en: "", address: "", phone: "", category: "other" as CompanyCategory });
   const [companyLocation, setCompanyLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locating, setLocating] = useState(false);
@@ -214,12 +215,14 @@ export default function Home() {
     else {
       let photoError = "";
       if (collectionPhotos.length > 0 && createdCollection?.id) {
+        setUploadingCollectionPhotos(true);
         const uploads = await Promise.all(collectionPhotos.map((file) => {
           const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
           const path = `collections/${createdCollection.id}/${crypto.randomUUID()}-${safeName}`;
           return supabase.storage.from("collecta-media").upload(path, file, { contentType: file.type, upsert: false });
         }));
         photoError = uploads.find((result) => result.error)?.error?.message ?? "";
+        setUploadingCollectionPhotos(false);
       }
       setNotice(photoError ? `Collection saved, but a photo could not be uploaded: ${photoError}` : "Collection saved successfully · Collecte enregistrée.");
       setBoxCount("1"); setCollectionNotes(""); setCollectionPhotos([]); await loadWorkspace(supabase);
@@ -409,7 +412,7 @@ export default function Home() {
               <div className="box-stepper"><button type="button" aria-label="Decrease box count" onClick={() => setBoxCount(String(Math.max(1, (Number(boxCount) || 1) - 1)))}><Icon name="minus" size={20} /></button><strong>{boxCount || "1"}</strong><button type="button" aria-label="Increase box count" onClick={() => setBoxCount(String((Number(boxCount) || 1) + 1))}><Icon name="plus" size={20} /></button></div>
             </div>
             <label>Collection note / 수거 메모 <textarea className="search-input notes-input" value={collectionNotes} onChange={(e) => setCollectionNotes(e.target.value)} placeholder="Add details about this collection…" /></label>
-            <div className="collection-camera-row"><span>{t("Collection photos / 수거 사진")}</span><label className="camera-icon-button" title="Take a collection photo" aria-label="Take a collection photo"><Icon name="camera" size={21}/><input type="file" accept="image/*" capture="environment" onChange={(e) => { const file = e.target.files?.[0]; if (file) setCollectionPhotos((current) => [...current, file]); e.currentTarget.value = ""; }}/></label></div>
+            <div className="collection-camera-row"><label className={`camera-icon-button${uploadingCollectionPhotos ? " disabled" : ""}`} title="Take a collection photo" aria-label="Take a collection photo">{uploadingCollectionPhotos ? <span className="photo-upload-spinner" aria-label="Uploading" /> : <Icon name="camera" size={24}/>}<input type="file" accept="image/*" capture="environment" disabled={uploadingCollectionPhotos || saving} onChange={(e) => { const file = e.target.files?.[0]; if (file) setCollectionPhotos((current) => [...current, file]); e.currentTarget.value = ""; }}/></label></div>
             {collectionPhotos.length > 0 && <div className="selected-photo-list">{collectionPhotos.map((file,i) => <span key={i}><Icon name="image" size={15}/>{file.name}</span>)}</div>}
             <button className="primary-button save-button" disabled={saving || !profile?.is_active || companies.length === 0}><Icon name="check" size={19} />{saving ? "Saving…" : "Save collection · 수거 저장"}</button>
           </form>
@@ -470,7 +473,7 @@ export default function Home() {
         <section className="photo-modal" role="dialog" aria-modal="true" aria-label="Company photos">
           <div className="photo-modal-heading"><div><p className="eyebrow">{t("COMPANY GALLERY")}</p><h2>{photoCompany.name_ko || photoCompany.name_en || "Company photos"}</h2><p className="muted">{t("Company photos and box storage location.")}</p></div><button type="button" className="icon-action" onClick={() => setPhotoCompany(null)} aria-label="Close">×</button></div>
           <div className="photo-type-tabs"><button type="button" className={companyPhotoType === "general" ? "active" : ""} onClick={() => setCompanyPhotoType("general")}><Icon name="building" size={16}/> Company photos</button><button type="button" className={companyPhotoType === "box-location" ? "active" : ""} onClick={() => setCompanyPhotoType("box-location")}><Icon name="boxes" size={16}/> Box locations</button></div>
-          <div className="company-photo-upload-row"><span>{companyPhotoType === "general" ? "Company photos" : "Box location photos"}</span><label className={`camera-icon-button${uploadingCompanyPhotos ? " disabled" : ""}`} title={uploadingCompanyPhotos ? "Uploading…" : "Take a photo"} aria-label="Take a photo"><Icon name="camera" size={22}/><input type="file" accept="image/*" capture="environment" disabled={uploadingCompanyPhotos} onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadCompanyPhotos([file]); e.currentTarget.value = ""; }}/></label></div>
+          <div className="company-photo-upload-row"><span>{companyPhotoType === "general" ? "Company photos" : "Box location photos"}</span><label className={`camera-icon-button${uploadingCompanyPhotos ? " disabled" : ""}`} title={uploadingCompanyPhotos ? "Uploading…" : "Take a photo"} aria-label="Take a photo">{uploadingCompanyPhotos ? <span className="photo-upload-spinner" aria-label="Uploading" /> : <Icon name="camera" size={24}/>}<input type="file" accept="image/*" capture="environment" disabled={uploadingCompanyPhotos} onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadCompanyPhotos([file]); e.currentTarget.value = ""; }}/></label></div>
           {loadingCompanyPhotos ? <div className="empty-state">{t("Loading photos…")}</div> : <div className="company-photo-grid">{companyPhotos.filter((photo) => photo.type === companyPhotoType).map((photo) => <a key={photo.name} href={photo.url} target="_blank" rel="noreferrer"><img src={photo.url} alt="Company location" /></a>)}{companyPhotos.filter((photo) => photo.type === companyPhotoType).length === 0 && <div className="empty-state"><strong>{t("No photos yet")}</strong><p>{t("Add the first photo for this section.")}</p></div>}</div>}
         </section>
       </div>}
