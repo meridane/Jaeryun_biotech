@@ -8,7 +8,7 @@ type Profile = { id: string; display_name: string | null; role: "admin" | "drive
 type Collection = { id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null } | null; driver: { display_name: string | null } | null };
 type NearbyPlace = { id: string; place_name: string; category_name: string; collecta_category: string; phone: string; address_name: string; road_address_name: string; x: string; y: string; distance: string; place_url: string };
 
-function Icon({ name, size = 20 }: { name: "home" | "truck" | "building" | "history" | "plus" | "map" | "edit" | "logout" | "check" | "search" | "pin" | "boxes" | "hospital" | "school" | "restaurant" | "government" | "cafe" | "bakery" | "childcare" | "academy" | "locate" | "minus"; size?: number }) {
+function Icon({ name, size = 20 }: { name: "home" | "truck" | "building" | "history" | "plus" | "map" | "edit" | "logout" | "check" | "search" | "pin" | "boxes" | "hospital" | "school" | "restaurant" | "government" | "cafe" | "bakery" | "childcare" | "academy" | "locate" | "minus" | "camera" | "image"; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
     home: <><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></>,
     truck: <><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.8"/><circle cx="17.5" cy="18" r="1.8"/></>,
@@ -31,7 +31,9 @@ function Icon({ name, size = 20 }: { name: "home" | "truck" | "building" | "hist
     childcare: <><circle cx="12" cy="8" r="4"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7M10 8h.01M14 8h.01"/></>,
     academy: <><path d="m3 9 9-6 9 6-9 6-9-6Z"/><path d="M7 12v5c3 2 7 2 10 0v-5"/></>,
     locate: <><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></>,
-    minus: <path d="M5 12h14"/>
+    minus: <path d="M5 12h14"/>,
+    camera: <><path d="M14 5h-4l-2 3H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-3l-2-3Z"/><circle cx="12" cy="13" r="3"/></>,
+    image: <><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></>
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
@@ -65,6 +67,12 @@ export default function Home() {
   const [selectedCompany, setSelectedCompany] = useState("");
   const [boxCount, setBoxCount] = useState("1");
   const [collectionNotes, setCollectionNotes] = useState("");
+  const [collectionPhotos, setCollectionPhotos] = useState<File[]>([]);
+  const [photoCompany, setPhotoCompany] = useState<Company | null>(null);
+  const [companyPhotoType, setCompanyPhotoType] = useState<"general" | "box-location">("general");
+  const [companyPhotos, setCompanyPhotos] = useState<{name:string;url:string;type:"general"|"box-location"}[]>([]);
+  const [loadingCompanyPhotos, setLoadingCompanyPhotos] = useState(false);
+  const [uploadingCompanyPhotos, setUploadingCompanyPhotos] = useState(false);
   const [newCompany, setNewCompany] = useState({ name_ko: "", name_en: "", address: "", phone: "" });
   const [companyLocation, setCompanyLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locating, setLocating] = useState(false);
@@ -160,12 +168,24 @@ export default function Home() {
     const count = Number(boxCount);
     if (!selectedCompany || !Number.isInteger(count) || count < 1) { setError("Choose a company and enter a valid box count."); return; }
     setSaving(true); setError(""); setNotice("");
-    const { error: insertError } = await supabase.from("collections").insert({
+    const { data: createdCollection, error: insertError } = await supabase.from("collections").insert({
       company_id: selectedCompany, driver_id: profile.id, box_count: count,
       notes: collectionNotes.trim() || null
-    });
+    }).select("id").single();
     if (insertError) setError(insertError.message);
-    else { setNotice("Collection saved successfully · Collecte enregistrée."); setBoxCount("1"); setCollectionNotes(""); await loadWorkspace(supabase); }
+    else {
+      let photoError = "";
+      if (collectionPhotos.length > 0 && createdCollection?.id) {
+        const uploads = await Promise.all(collectionPhotos.map((file) => {
+          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const path = `collections/${createdCollection.id}/${crypto.randomUUID()}-${safeName}`;
+          return supabase.storage.from("collecta-media").upload(path, file, { contentType: file.type, upsert: false });
+        }));
+        photoError = uploads.find((result) => result.error)?.error?.message ?? "";
+      }
+      setNotice(photoError ? `Collection saved, but a photo could not be uploaded: ${photoError}` : "Collection saved successfully · Collecte enregistrée.");
+      setBoxCount("1"); setCollectionNotes(""); setCollectionPhotos([]); await loadWorkspace(supabase);
+    }
     setSaving(false);
   }
   async function saveCompany(event: React.FormEvent<HTMLFormElement>) {
@@ -183,6 +203,40 @@ export default function Home() {
     if (insertError) setError(insertError.message);
     else { setNotice("Company added successfully · 업체가 추가되었습니다."); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "" }); setCompanyLocation(null); setShowCompanyForm(false); await loadWorkspace(supabase); }
     setSaving(false);
+  }
+
+  async function openCompanyPhotos(company: Company) {
+    if (!supabase) return;
+    setPhotoCompany(company); setCompanyPhotos([]); setCompanyPhotoType("general"); setLoadingCompanyPhotos(true);
+    const folders = ["general", "box-location"] as const;
+    const results = await Promise.all(folders.map(async (type) => {
+      const prefix = `companies/${company.id}/${type}`;
+      const { data, error: listError } = await supabase.storage.from("collecta-media").list(prefix, { limit: 100, sortBy: { column: "created_at", order: "desc" } });
+      if (listError) return [];
+      const files = (data ?? []).filter((item) => item.name && !item.name.endsWith("/"));
+      const signed = await Promise.all(files.map(async (item) => {
+        const path = `${prefix}/${item.name}`;
+        const { data: signedData } = await supabase.storage.from("collecta-media").createSignedUrl(path, 3600);
+        return signedData?.signedUrl ? { name: item.name, url: signedData.signedUrl, type } : null;
+      }));
+      return signed.filter((item): item is {name:string;url:string;type:"general"|"box-location"} => item !== null);
+    }));
+    setCompanyPhotos(results.flat()); setLoadingCompanyPhotos(false);
+  }
+
+  async function uploadCompanyPhotos(files: FileList | null) {
+    if (!supabase || !photoCompany || !files?.length) return;
+    setUploadingCompanyPhotos(true); setError("");
+    const uploads = await Promise.all(Array.from(files).map((file) => {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const path = `companies/${photoCompany.id}/${companyPhotoType}/${crypto.randomUUID()}-${safeName}`;
+      return supabase.storage.from("collecta-media").upload(path, file, { contentType: file.type, upsert: false });
+    }));
+    const failed = uploads.find((result) => result.error)?.error;
+    if (failed) setError(`Photo upload failed: ${failed.message}`);
+    else setNotice("Company photos uploaded successfully.");
+    await openCompanyPhotos(photoCompany);
+    setUploadingCompanyPhotos(false);
   }
 
   function startEditCompany(company: Company) {
@@ -295,14 +349,16 @@ export default function Home() {
               <div className="box-count-heading"><span className="box-count-icon"><Icon name="boxes" size={23} /></span><span><strong>Number of boxes</strong><small>수거 박스 수</small></span></div>
               <div className="box-stepper"><button type="button" aria-label="Decrease box count" onClick={() => setBoxCount(String(Math.max(1, (Number(boxCount) || 1) - 1)))}><Icon name="minus" size={20} /></button><strong>{boxCount || "1"}</strong><button type="button" aria-label="Increase box count" onClick={() => setBoxCount(String((Number(boxCount) || 1) + 1))}><Icon name="plus" size={20} /></button></div>
             </div>
-            <label>Notes / 메모 <textarea className="search-input notes-input" value={collectionNotes} onChange={(e) => setCollectionNotes(e.target.value)} placeholder="Optional notes…" /></label>
+            <label>Collection note / 수거 메모 <textarea className="search-input notes-input" value={collectionNotes} onChange={(e) => setCollectionNotes(e.target.value)} placeholder="Add details about this collection…" /></label>
+            <label className="photo-picker-label"><span><Icon name="camera" size={18} /> Collection photos / 수거 사진</span><input type="file" accept="image/*" capture="environment" multiple onChange={(e) => setCollectionPhotos(Array.from(e.target.files ?? []))} /><small>{collectionPhotos.length ? `${collectionPhotos.length} photo(s) selected` : "Add photos of the collected boxes or site."}</small></label>
+            {collectionPhotos.length > 0 && <div className="selected-photo-list">{collectionPhotos.map((file,i) => <span key={i}><Icon name="image" size={15}/>{file.name}</span>)}</div>}
             <button className="primary-button save-button" disabled={saving || !profile?.is_active || companies.length === 0}><Icon name="check" size={19} />{saving ? "Saving…" : "Save collection · 수거 저장"}</button>
           </form>
           {companies.length === 0 && <p className="small">No active companies are registered yet.</p>}
         </section>
         <section className="panel tab-panel tab-companies"><div className="panel-heading"><div className="section-icon blue-icon"><Icon name="building" size={21} /></div><div><h2>Companies</h2><p className="muted">Search the shared company directory.</p></div><span className="count">{filteredCompanies.length}</span></div>
           <input className="search-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search / 업체 검색…" />
-          <div className="company-list">{filteredCompanies.map((c) => <article className="company-row" key={c.id}><div className="company-avatar">{(c.name_ko || c.name_en || "?").slice(0,1)}</div><div className="company-info"><strong>{c.name_ko || c.name_en || "Unnamed company"}</strong>{c.name_en && <span>{c.name_en}</span>}<small>{c.address}</small>{c.phone && <small>{c.phone}</small>}<div className="company-actions">{profile?.role === "admin" && <button type="button" className="icon-action edit-action" aria-label="Edit company" title="Edit company" onClick={() => startEditCompany(c)}><Icon name="edit" size={17} /></button>}<a className="text-button" href={c.latitude !== null && c.longitude !== null ? `https://map.kakao.com/link/map/${encodeURIComponent(c.name_ko || c.name_en || "Company")},${c.latitude},${c.longitude}` : `https://map.kakao.com/link/search/${encodeURIComponent(c.address)}`} target="_blank" rel="noopener noreferrer" aria-label="Open KakaoMap" title="Open KakaoMap"><Icon name="map" size={17} /></a></div></div><span className="active-dot" /></article>)}
+          <div className="company-list">{filteredCompanies.map((c) => <article className="company-row" key={c.id}><div className="company-avatar">{(c.name_ko || c.name_en || "?").slice(0,1)}</div><div className="company-info"><strong>{c.name_ko || c.name_en || "Unnamed company"}</strong>{c.name_en && <span>{c.name_en}</span>}<small>{c.address}</small>{c.phone && <small>{c.phone}</small>}<div className="company-actions">{profile?.role === "admin" && <button type="button" className="icon-action edit-action" aria-label="Edit company" title="Edit company" onClick={() => startEditCompany(c)}><Icon name="edit" size={17} /></button>}<a className="text-button" href={c.latitude !== null && c.longitude !== null ? `https://map.kakao.com/link/map/${encodeURIComponent(c.name_ko || c.name_en || "Company")},${c.latitude},${c.longitude}` : `https://map.kakao.com/link/search/${encodeURIComponent(c.address)}`} target="_blank" rel="noopener noreferrer" aria-label="Open KakaoMap" title="Open KakaoMap"><Icon name="map" size={17} /></a><button type="button" className="icon-action photo-action" aria-label="Company photos" title="Company and box location photos" onClick={() => void openCompanyPhotos(c)}><Icon name="camera" size={17}/></button></div></div><span className="active-dot" /></article>)}
           {filteredCompanies.length === 0 && <div className="empty-state"><strong>No companies found</strong><p>Add companies from the administrator account.</p></div>}</div>
           {profile?.role === "admin" && <button className="secondary-button add-company-button" onClick={() => setShowCompanyForm((v) => !v)}><Icon name="plus" size={18} />{showCompanyForm ? "Close" : "Add company · 업체 추가"}</button>}
           {(showCompanyForm || editingCompanyId) && profile?.role === "admin" && <form className="stack-form company-form" onSubmit={editingCompanyId ? updateCompany : saveCompany}><label>Korean name (optional)<input className="search-input" value={newCompany.name_ko} onChange={(e) => setNewCompany({...newCompany,name_ko:e.target.value})} /></label><label>English name<input className="search-input" value={newCompany.name_en} onChange={(e) => setNewCompany({...newCompany,name_en:e.target.value})} /></label><label>Address<input className="search-input" value={newCompany.address} onChange={(e) => setNewCompany({...newCompany,address:e.target.value})} placeholder="Enter address or use GPS location" /></label>
@@ -327,6 +383,14 @@ export default function Home() {
       <section className="panel history-panel tab-panel tab-history"><div className="panel-heading"><div className="section-icon purple-icon"><Icon name="history" size={21} /></div><div><h2>Collection history</h2><p className="muted">Latest entries from the shared team history.</p></div></div>
         {history.length === 0 ? <div className="empty-state"><strong>No collections recorded yet</strong><p>Saved collections will appear here.</p></div> : <div className="history-list">{history.map((item) => <article className="history-row" key={item.id}><div className="history-main"><strong>{item.company?.name_ko ?? "Company"}</strong><small>{item.driver?.display_name ?? "Driver"} · {new Date(item.collected_at).toLocaleString()}</small>{item.notes && <small>{item.notes}</small>}</div><span className="count">{item.box_count} boxes</span></article>)}</div>}
       </section>
+      {photoCompany && <div className="photo-modal-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) setPhotoCompany(null); }}>
+        <section className="photo-modal" role="dialog" aria-modal="true" aria-label="Company photos">
+          <div className="photo-modal-heading"><div><p className="eyebrow">COMPANY GALLERY</p><h2>{photoCompany.name_ko || photoCompany.name_en || "Company photos"}</h2><p className="muted">Company photos and box storage location.</p></div><button type="button" className="icon-action" onClick={() => setPhotoCompany(null)} aria-label="Close">×</button></div>
+          <div className="photo-type-tabs"><button type="button" className={companyPhotoType === "general" ? "active" : ""} onClick={() => setCompanyPhotoType("general")}><Icon name="building" size={16}/> Company photos</button><button type="button" className={companyPhotoType === "box-location" ? "active" : ""} onClick={() => setCompanyPhotoType("box-location")}><Icon name="boxes" size={16}/> Box locations</button></div>
+          <label className="company-photo-upload"><Icon name="camera" size={20}/><span>{uploadingCompanyPhotos ? "Uploading photos…" : companyPhotoType === "general" ? "Add company photos" : "Add box location photos"}</span><input type="file" accept="image/*" capture="environment" multiple disabled={uploadingCompanyPhotos} onChange={(e) => { void uploadCompanyPhotos(e.target.files); e.currentTarget.value = ""; }}/></label>
+          {loadingCompanyPhotos ? <div className="empty-state">Loading photos…</div> : <div className="company-photo-grid">{companyPhotos.filter((photo) => photo.type === companyPhotoType).map((photo) => <a key={photo.name} href={photo.url} target="_blank" rel="noreferrer"><img src={photo.url} alt="Company location" /></a>)}{companyPhotos.filter((photo) => photo.type === companyPhotoType).length === 0 && <div className="empty-state"><strong>No photos yet</strong><p>Add the first photo for this section.</p></div>}</div>}
+        </section>
+      </div>}
       <footer>COLLECTA · Food collection operations · v0.2.0</footer>
     </section>
     <nav className="mobile-bottom-nav" aria-label="Main navigation">
