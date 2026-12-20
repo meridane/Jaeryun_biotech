@@ -72,7 +72,29 @@ const UI_TEXT: Record<string, string> = {
 "PERFORMANCE OVERVIEW":"실적 개요","Collection analytics":"수거 분석","Team activity, collected boxes and company performance.":"팀 활동, 수거 박스 및 업체별 실적","All time":"전체 기간","Total collections":"총 수거 횟수","Total boxes collected":"총 수거 박스","Companies served":"수거 업체 수","Average boxes / collection":"회당 평균 박스","Daily collection trend":"일별 수거 추이","Boxes collected over the last 7 days":"최근 7일간 수거 박스"," boxes":"박스","Top companies":"상위 업체","Ranked by collected boxes":"수거 박스 수 기준 순위","No company data for this period.":"선택한 기간의 업체 데이터가 없습니다.","Collection history":"수거 내역","No collections recorded yet":"아직 수거 내역이 없습니다.","Saved collections will appear here.":"저장된 수거 내역이 여기에 표시됩니다.","Driver":"운전자","Showing latest 100 records. Analytics include all loaded records.":"최근 100건을 표시합니다. 분석에는 전체 기록이 포함됩니다.",
 "COMPANY GALLERY":"업체 사진","Company photos and box storage location.":"업체 사진 및 박스 보관 장소","Company photos":"업체 사진","Box locations":"박스 보관 위치","Box location photos":"박스 보관 위치 사진","Take a photo":"사진 촬영","Uploading…":"업로드 중…","Loading photos…":"사진 불러오는 중…","No photos yet":"사진이 없습니다.","Add the first photo for this section.":"첫 사진을 추가하세요.","Company photos uploaded successfully.":"업체 사진이 업로드되었습니다.","Sign out":"로그아웃","Collect":"수거","History":"대시보드","No saved company has GPS coordinates. Ask an admin to add a location to the company first.":"저장된 업체 GPS 좌표가 없습니다. 관리자에게 업체 위치 등록을 요청하세요.","Location permission was denied. Allow location access in your browser.":"위치 권한이 거부되었습니다. 브라우저에서 위치 접근을 허용하세요.","Unable to get your phone location. Try again.":"휴대전화 위치를 확인할 수 없습니다. 다시 시도하세요.","Your account is inactive. Contact the administrator.":"계정이 비활성화되었습니다. 관리자에게 문의하세요.","Choose a company and enter a valid box count.":"업체를 선택하고 올바른 박스 수량을 입력하세요.","Collection saved successfully · Collecte enregistrée.":"수거 내역이 저장되었습니다.","Company added successfully · 업체가 추가되었습니다.":"업체가 추가되었습니다.","Company updated successfully.":"업체 정보가 수정되었습니다.","Enter an address or use your current location.":"주소를 입력하거나 현재 위치를 사용하세요.","Enter an address or use the location button.":"주소를 입력하거나 위치 버튼을 사용하세요.","Open KakaoMap app":"카카오맵 앱 열기","Edit company":"업체 수정","Company and box location photos":"업체 및 박스 보관 위치 사진","Photo upload failed:":"사진 업로드 실패:","Close":"닫기"
 };
-function tr(language: AppLanguage, value: string) { return language === "ko" ? (UI_TEXT[value] || value) : value; }
+const UI_EN: Record<string, string> = {
+  "공통 거래처 목록 · Shared company directory":"Shared company directory",
+  "수거 등록 · Save a new collection":"Save a new collection",
+  "현재 위치로 가장 가까운 업체 자동 선택":"Automatically select the nearest company",
+  "Company / 업체":"Company",
+  "Collection note / 수거 메모":"Collection note",
+  "Save collection · 수거 저장":"Save collection",
+  "Search / 업체 검색…":"Search companies…",
+  "Filter by category / 업종 필터":"Filter by category",
+  "All categories · 전체 업종":"All categories",
+  "Add company · 업체 추가":"Add company",
+  "Category / 업종":"Category",
+  "Find nearby businesses · 주변 업체 찾기":"Find nearby businesses",
+  "Use current location / 현재 위치 추가":"Use current location",
+  "Active companies · 활성 업체":"Active companies",
+  "Recent collections · 최근 수거":"Recent collections",
+  "Secure sign-in · 한국어 / English":"Secure sign-in",
+  "수거 횟수":"Collections",
+  "총 수거 박스":"Total boxes",
+  "수거 업체 수":"Companies served",
+  "회당 평균 박스":"Average boxes per collection"
+};
+function tr(language: AppLanguage, value: string) { return language === "ko" ? (UI_TEXT[value] || value) : (UI_EN[value] || value); }
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -408,7 +430,7 @@ export default function Home() {
             </button>
             <label>{t("Company / 업체")}<select className="search-input" value={selectedCompany} onChange={(e) => setSelectedCompany(e.target.value)} required><option value="">{t("Select a company")}</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.name_ko || c.name_en || "Unnamed company"}{c.name_ko && c.name_en ? " · " + c.name_en : ""}</option>)}</select></label>
             <div className="box-count-card">
-              <div className="box-count-heading"><span className="box-count-icon"><Icon name="boxes" size={23} /></span><span><strong>{t("Number of boxes")}</strong><small>{t("수거 박스 수")}</small></span></div>
+              <div className="box-count-heading"><span className="box-count-icon"><Icon name="boxes" size={23} /></span><span><strong>{t("Number of boxes")}</strong><small>{language === "ko" ? "수거 박스 수" : "Boxes"}</small></span></div>
               <div className="box-stepper"><button type="button" aria-label="Decrease box count" onClick={() => setBoxCount(String(Math.max(1, (Number(boxCount) || 1) - 1)))}><Icon name="minus" size={20} /></button><strong>{boxCount || "1"}</strong><button type="button" aria-label="Increase box count" onClick={() => setBoxCount(String((Number(boxCount) || 1) + 1))}><Icon name="plus" size={20} /></button></div>
             </div>
             <label>{t("Collection note / 수거 메모")}<textarea className="search-input notes-input" value={collectionNotes} onChange={(e) => setCollectionNotes(e.target.value)} placeholder={t("Add details about this collection…")} /></label>
