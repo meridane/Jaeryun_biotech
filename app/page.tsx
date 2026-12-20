@@ -47,6 +47,7 @@ export default function Home() {
   const [locating, setLocating] = useState(false);
   const [nearbyPlaces, setNearbyPlaces] = useState<NearbyPlace[]>([]);
   const [searchingNearby, setSearchingNearby] = useState(false);
+  const [nearbyRadius, setNearbyRadius] = useState(200);
   const [nearbySearchOrigin, setNearbySearchOrigin] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null);
   const [showCompanyForm, setShowCompanyForm] = useState(false);
   const [editingCompanyId, setEditingCompanyId] = useState<string | null>(null);
@@ -179,13 +180,13 @@ export default function Home() {
       try {
         const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
         if (sessionError || !sessionData.session?.access_token) throw new Error("Please sign in again to search nearby places.");
-        const response = await fetch(`/api/nearby-places?lat=${latitude}&lng=${longitude}`, {
+        const response = await fetch(`/api/nearby-places?lat=${latitude}&lng=${longitude}&radius=${nearbyRadius}`, {
           headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
         });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || "Nearby search failed.");
         setNearbyPlaces((payload.places ?? []) as NearbyPlace[]);
-        if ((payload.places ?? []).length === 0) setNotice("No matching places found within 200 metres.");
+        if ((payload.places ?? []).length === 0) setNotice(`No matching places found within ${nearbyRadius} metres.`);
       } catch (searchError) {
         setError(searchError instanceof Error ? searchError.message : "Nearby search failed.");
       } finally {
@@ -247,7 +248,8 @@ export default function Home() {
             <button type="button" className="nearby-search-button" onClick={findNearbyPlaces} disabled={searchingNearby}>
               <Icon name="pin" size={19} />{searchingNearby ? "Searching within 200 m…" : "Find nearby businesses · 주변 업체 찾기"}
             </button>
-            <p className="nearby-hint">Hospitals · Schools · Restaurants · Public offices · Cafes · Bakeries · 200 m</p>
+            <div className="nearby-radius-control"><div className="nearby-radius-label"><label htmlFor="nearby-radius">Search radius</label><strong>{nearbyRadius} m</strong></div><input id="nearby-radius" type="range" min="0" max="1000" step="10" value={nearbyRadius} onChange={(e) => setNearbyRadius(Number(e.target.value))} disabled={searchingNearby} /><div className="nearby-radius-scale"><span>0 m</span><span>500 m</span><span>1,000 m</span></div></div>
+            <p className="nearby-hint">Hospitals · Schools · Restaurants · Public offices · Cafes · Bakeries</p>
             {nearbySearchOrigin && <p className="nearby-origin">GPS used: {nearbySearchOrigin.latitude.toFixed(6)}, {nearbySearchOrigin.longitude.toFixed(6)} · accuracy ±{Math.round(nearbySearchOrigin.accuracy)} m</p>}
             {nearbyPlaces.length > 0 && <div className="nearby-results"><div className="nearby-results-heading">Nearby places <span>{nearbyPlaces.length} found</span></div>
               {nearbyPlaces.map((place) => <button type="button" className="nearby-place" key={place.id} onClick={() => selectNearbyPlace(place)}>
