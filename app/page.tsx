@@ -118,7 +118,7 @@ export default function Home() {
 
   const filteredCompanies = companies.filter((company) => {
     const term = query.trim().toLowerCase();
-    return !term || [company.name_ko, company.name_en ?? "", company.address, company.phone ?? ""].some((value) => value.toLowerCase().includes(term));
+    return !term || [company.name_ko ?? "", company.name_en ?? "", company.address, company.phone ?? ""].some((value) => value.toLowerCase().includes(term));
   });
   const selected = companies.find((company) => company.id === selectedCompany);
 
