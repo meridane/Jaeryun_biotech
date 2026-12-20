@@ -86,6 +86,7 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 .company-actions{display:flex;align-items:center;gap:8px;margin-top:7px}
 .icon-action{width:36px;height:36px;border:0;border-radius:11px;text-decoration:none}
 .edit-action{background:#fff3e8;color:#bd6b24}
+.map-action{display:grid;place-items:center;background:#fff0e9;color:#c65d36}
 .company-actions a.icon-action{background:#eaf2ff;color:#3974d8}
 .add-company-button{min-height:48px}
 .mobile-bottom-nav{display:none}
@@ -198,10 +199,11 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 @media(max-width:760px){.location-collect-button{padding:13px;border-radius:15px}.location-collect-icon{width:44px;height:44px}.location-collect-button strong{font-size:12px}.box-count-card{padding:12px}.box-stepper{gap:9px}.box-stepper button{width:40px;height:40px}}
 
 /* Collection notes and photo attachments */
-.photo-picker-label{display:flex;flex-direction:column;gap:7px;padding:13px 14px;border:1px dashed #b9d8c6;border-radius:13px;background:#f7fbf8;color:#315c47;cursor:pointer}
-.photo-picker-label>span{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800}
-.photo-picker-label input,.company-photo-upload input{width:100%;font-size:12px;color:#64766c}
-.photo-picker-label small{font-size:10px;color:#82948a;font-weight:500}
+.collection-camera-row,.company-photo-upload-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;color:#315c47;font-size:12px;font-weight:800}
+.camera-icon-button{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border:1px solid #cce3d5;border-radius:13px;background:#edf8f1;color:#168052;cursor:pointer;position:relative;transition:background .15s,transform .15s}
+.camera-icon-button:active{transform:scale(.95);background:#dff2e7}
+.camera-icon-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.camera-icon-button.disabled{opacity:.5;pointer-events:none}
 .selected-photo-list{display:flex;flex-wrap:wrap;gap:7px}
 .selected-photo-list span{display:inline-flex;align-items:center;gap:6px;padding:7px 9px;border-radius:9px;background:#edf5ff;color:#426ca8;font-size:10px;max-width:100%;overflow-wrap:anywhere}
 .photo-action{background:#f0eaff;color:#7958bd}
