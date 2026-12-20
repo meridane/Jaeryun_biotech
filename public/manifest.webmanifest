@@ -1,15 +1,15 @@
 {
   "id": "/",
-  "name": "COLLECTA - Food Collection Operations",
+  "name": "COLLECTA BIOTECH - Food Collection Operations",
   "short_name": "COLLECTA",
-  "description": "Food-waste collection management for drivers and administrators.",
+  "description": "COLLECTA BIOTECH food collection management for drivers and administrators.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait-primary",
-  "background_color": "#f5f8f6",
-  "theme_color": "#168052",
+  "background_color": "#191b1f",
+  "theme_color": "#191b1f",
   "icons": [
     {
       "src": "/icon.svg",
