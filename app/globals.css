@@ -133,11 +133,12 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
   .history-main small{font-size:10px}
   .count{font-size:10px;padding:7px 10px}
   footer{padding:22px 0 8px;font-size:10px}
-  .mobile-bottom-nav{position:fixed;z-index:30;bottom:0;left:0;right:0;height:78px;padding:8px 10px max(8px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,1fr);background:rgba(255,255,255,.96);backdrop-filter:blur(18px);border-top:1px solid #e8eeeb;box-shadow:0 -5px 24px rgba(23,45,35,.06)}
+  .mobile-bottom-nav{position:fixed;z-index:30;bottom:0;left:0;right:0;height:78px;padding:8px 10px max(8px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr);background:rgba(255,255,255,.96);backdrop-filter:blur(18px);border-top:1px solid #e8eeeb;box-shadow:0 -5px 24px rgba(23,45,35,.06)}
   .mobile-bottom-nav button{border:0;background:transparent;color:#8b9992;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:13px;font-size:10px;font-weight:700}
   .mobile-bottom-nav button.active{color:#e66b2e;background:#fff0e8}
   .mobile-bottom-nav button.active svg{stroke-width:2.3}
   .mobile-tab-collect .tab-companies,.mobile-tab-collect .tab-history,.mobile-tab-companies .tab-collect,.mobile-tab-companies .tab-history,.mobile-tab-history .tab-collect,.mobile-tab-history .tab-companies{display:none}
+  .mobile-tab-collect .tab-map,.mobile-tab-companies .tab-map,.mobile-tab-history .tab-map,.mobile-tab-map .tab-collect,.mobile-tab-map .tab-companies,.mobile-tab-map .tab-history{display:none}
   .notice{margin:12px 0;padding:12px 13px;font-size:11px}
 }
 @media(min-width:761px){.mobile-bottom-nav{display:none!important}}
@@ -306,3 +307,18 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 .camera-icon-button svg{display:block;width:25px;height:25px;flex:none}.collection-camera-row .camera-icon-button{margin-inline:auto;width:52px;height:52px;flex:0 0 52px;border-radius:15px}.collection-camera-row .camera-icon-button svg{width:27px;height:27px}
 /* The form's generic label rule must not override the camera button's grid centering. */
 .stack-form label.camera-icon-button{display:grid;place-items:center;flex-direction:initial;gap:0;align-items:center;justify-content:center;padding:0;line-height:1}
+
+
+/* COLLECTA interactive company map */
+.collecta-map-shell{display:flex;flex-direction:column;gap:10px}
+.collecta-map-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:800;color:#315c47}
+.collecta-map-summary strong{display:inline-grid;place-items:center;min-width:25px;height:25px;padding:0 7px;border-radius:9px;background:#eaf7ef;color:#168052}
+.collecta-map-summary span{font-size:11px;font-weight:500;color:#7b8d83}
+.collecta-map-canvas{width:100%;height:480px;min-height:320px;border:1px solid #e2ece6;border-radius:16px;overflow:hidden;background:#eef3ef;z-index:1}
+.collecta-map-tag-wrap{background:transparent;border:0}
+.collecta-map-tag{display:inline-block;max-width:180px;padding:6px 10px;border:1px solid #f0c8b4;border-radius:999px;background:#fff;color:#315c47;box-shadow:0 3px 12px rgba(20,50,35,.18);font:700 11px/1.2 Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.collecta-map-tag-wrap.leaflet-div-icon{background:transparent;border:0}
+.collecta-map-popup{display:flex;min-width:160px;flex-direction:column;gap:6px;color:#31483c;font:12px/1.4 Arial,sans-serif}
+.collecta-map-popup strong{font-size:14px;color:#173e2b}
+.collecta-map-popup span{color:#64756b}
+@media(max-width:760px){.collecta-map-canvas{height:calc(100dvh - 255px);min-height:360px}.tab-map{padding:14px}.collecta-map-tag{max-width:130px;font-size:10px;padding:5px 8px}}
