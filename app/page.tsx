@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; latitude: number | null; longitude: number | null; is_active: boolean };
+type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; category: string; latitude: number | null; longitude: number | null; is_active: boolean };
 type Profile = { id: string; display_name: string | null; role: "admin" | "driver"; is_active: boolean };
 type Collection = { id: string; company_id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null } | null; driver: { display_name: string | null } | null };
 type NearbyPlace = { id: string; place_name: string; category_name: string; collecta_category: string; phone: string; address_name: string; road_address_name: string; x: string; y: string; distance: string; place_url: string };
@@ -51,6 +51,16 @@ function nearbyIcon(place: NearbyPlace): "hospital" | "school" | "restaurant" | 
   return "building";
 }
 
+const COMPANY_CATEGORIES = ["hospital","school","restaurant","government","cafe","bakery","childcare","academy","factory","office","other"] as const;
+type CompanyCategory = typeof COMPANY_CATEGORIES[number];
+function companyCategoryLabel(category: string) {
+  const labels: Record<string,string> = {hospital:"Hospital / Clinic",school:"School",restaurant:"Restaurant",government:"Public office",cafe:"Cafe",bakery:"Bakery",childcare:"Childcare",academy:"Academy",factory:"Factory / Industry",office:"Company / Office",other:"Other"};
+  return labels[category] || "Other";
+}
+function companyCategoryIcon(category: string): "hospital" | "school" | "restaurant" | "government" | "cafe" | "bakery" | "childcare" | "academy" | "building" {
+  return ["hospital","school","restaurant","government","cafe","bakery","childcare","academy"].includes(category) ? category as ReturnType<typeof companyCategoryIcon> : "building";
+}
+
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 function getSupabase(): SupabaseClient | null {
@@ -65,6 +75,7 @@ export default function Home() {
   const [history, setHistory] = useState<Collection[]>([]);
   const [historyPeriod, setHistoryPeriod] = useState<"7" | "30" | "90" | "all">("30");
   const [query, setQuery] = useState("");
+  const [companyCategoryFilter, setCompanyCategoryFilter] = useState("all");
   const [selectedCompany, setSelectedCompany] = useState("");
   const [boxCount, setBoxCount] = useState("1");
   const [collectionNotes, setCollectionNotes] = useState("");
@@ -74,7 +85,7 @@ export default function Home() {
   const [companyPhotos, setCompanyPhotos] = useState<{name:string;url:string;type:"general"|"box-location"}[]>([]);
   const [loadingCompanyPhotos, setLoadingCompanyPhotos] = useState(false);
   const [uploadingCompanyPhotos, setUploadingCompanyPhotos] = useState(false);
-  const [newCompany, setNewCompany] = useState({ name_ko: "", name_en: "", address: "", phone: "" });
+  const [newCompany, setNewCompany] = useState({ name_ko: "", name_en: "", address: "", phone: "", category: "other" as CompanyCategory });
   const [companyLocation, setCompanyLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [locatingCollect, setLocatingCollect] = useState(false);
@@ -98,7 +109,7 @@ export default function Home() {
     setUserEmail(userData.user.email ?? null);
     const [{ data: profileData, error: profileError }, { data: companyData, error: companyError }] = await Promise.all([
       client.from("profiles").select("id, display_name, role, is_active").eq("id", userData.user.id).maybeSingle(),
-      client.from("companies").select("id, name_ko, name_en, address, phone, latitude, longitude, is_active").eq("is_active", true).order("name_ko")
+      client.from("companies").select("id, name_ko, name_en, address, phone, category, latitude, longitude, is_active").eq("is_active", true).order("name_ko")
     ]);
     let allHistory: Collection[] = [];
     let historyError: { message: string } | null = null;
@@ -209,10 +220,11 @@ export default function Home() {
       address: newCompany.address.trim() || `GPS: ${companyLocation!.latitude}, ${companyLocation!.longitude}`,
       latitude: companyLocation?.latitude ?? null, longitude: companyLocation?.longitude ?? null,
       phone: newCompany.phone.trim() || null,
+      category: newCompany.category,
       created_by: profile.id, updated_by: profile.id
     });
     if (insertError) setError(insertError.message);
-    else { setNotice("Company added successfully · 업체가 추가되었습니다."); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "" }); setCompanyLocation(null); setShowCompanyForm(false); await loadWorkspace(supabase); }
+    else { setNotice("Company added successfully · 업체가 추가되었습니다."); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other" }); setCompanyLocation(null); setShowCompanyForm(false); await loadWorkspace(supabase); }
     setSaving(false);
   }
 
@@ -252,7 +264,7 @@ export default function Home() {
 
   function startEditCompany(company: Company) {
     setEditingCompanyId(company.id);
-    setNewCompany({ name_ko: company.name_ko ?? "", name_en: company.name_en ?? "", address: company.address.startsWith("GPS:") ? "" : company.address, phone: company.phone ?? "" });
+    setNewCompany({ name_ko: company.name_ko ?? "", name_en: company.name_en ?? "", address: company.address.startsWith("GPS:") ? "" : company.address, phone: company.phone ?? "", category: (company.category || "other") as CompanyCategory });
     setCompanyLocation(company.latitude !== null && company.longitude !== null ? { latitude: company.latitude, longitude: company.longitude } : null);
     setShowCompanyForm(false);
     setError(""); setNotice("");
@@ -270,10 +282,11 @@ export default function Home() {
       latitude: companyLocation?.latitude ?? null,
       longitude: companyLocation?.longitude ?? null,
       phone: newCompany.phone.trim() || null,
+      category: newCompany.category,
       updated_by: profile.id
     }).eq("id", editingCompanyId);
     if (updateError) setError(updateError.message);
-    else { setNotice("Company updated successfully."); setEditingCompanyId(null); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "" }); setCompanyLocation(null); await loadWorkspace(supabase); }
+    else { setNotice("Company updated successfully."); setEditingCompanyId(null); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other" }); setCompanyLocation(null); await loadWorkspace(supabase); }
     setSaving(false);
   }
 
@@ -323,6 +336,7 @@ export default function Home() {
       name_en: "",
       address: place.road_address_name || place.address_name,
       phone: place.phone || "",
+      category: nearbyIcon(place) as CompanyCategory,
     });
     setCompanyLocation({ latitude: Number(place.y), longitude: Number(place.x) });
     setNearbyPlaces([]);
@@ -332,7 +346,8 @@ export default function Home() {
 
   const filteredCompanies = companies.filter((company) => {
     const term = query.trim().toLowerCase();
-    return !term || [company.name_ko ?? "", company.name_en ?? "", company.address, company.phone ?? ""].some((value) => value.toLowerCase().includes(term));
+    const matchesText = !term || [company.name_ko ?? "", company.name_en ?? "", company.address, company.phone ?? ""].some((value) => value.toLowerCase().includes(term));
+    return matchesText && (companyCategoryFilter === "all" || company.category === companyCategoryFilter);
   });
   const selected = companies.find((company) => company.id === selectedCompany);
   const historyCutoff = historyPeriod === "all" ? null : Date.now() - Number(historyPeriod) * 24 * 60 * 60 * 1000;
@@ -386,10 +401,16 @@ export default function Home() {
         </section>
         <section className="panel tab-panel tab-companies"><div className="panel-heading"><div className="section-icon blue-icon"><Icon name="building" size={21} /></div><div><h2>Companies</h2><p className="muted">Search the shared company directory.</p></div><span className="count">{filteredCompanies.length}</span></div>
           <input className="search-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search / 업체 검색…" />
-          <div className="company-list">{filteredCompanies.map((c) => <article className="company-row" key={c.id}><div className="company-avatar">{(c.name_ko || c.name_en || "?").slice(0,1)}</div><div className="company-info"><strong>{c.name_ko || c.name_en || "Unnamed company"}</strong>{c.name_en && <span>{c.name_en}</span>}<small>{c.address}</small>{c.phone && <small>{c.phone}</small>}<div className="company-actions">{profile?.role === "admin" && <button type="button" className="icon-action edit-action" aria-label="Edit company" title="Edit company" onClick={() => startEditCompany(c)}><Icon name="edit" size={17} /></button>}<a className="icon-action map-action" href={c.latitude !== null && c.longitude !== null ? `kakaomap://look?p=${c.latitude},${c.longitude}` : `kakaomap://search?q=${encodeURIComponent(c.address)}`} aria-label="Open KakaoMap app" title="Open KakaoMap app"><Icon name="map" size={17} /></a><button type="button" className="icon-action photo-action" aria-label="Company photos" title="Company and box location photos" onClick={() => void openCompanyPhotos(c)}><Icon name="camera" size={17}/></button></div></div><span className="active-dot" /></article>)}
+          <label className="category-filter-label">Filter by category / 업종 필터
+            <select className="search-input category-filter" value={companyCategoryFilter} onChange={(e) => setCompanyCategoryFilter(e.target.value)}>
+              <option value="all">All categories · 전체 업종</option>
+              {COMPANY_CATEGORIES.map((category) => <option key={category} value={category}>{companyCategoryLabel(category)}</option>)}
+            </select>
+          </label>
+          <div className="company-list">{filteredCompanies.map((c) => <article className="company-row" key={c.id}><div className={`company-avatar company-category-avatar company-category-${c.category || "other"}`} title={companyCategoryLabel(c.category || "other")}><Icon name={companyCategoryIcon(c.category || "other")} size={21}/></div><div className="company-info"><strong>{c.name_ko || c.name_en || "Unnamed company"}</strong>{c.name_en && <span>{c.name_en}</span>}<span className="company-category-label">{companyCategoryLabel(c.category || "other")}</span><small>{c.address}</small>{c.phone && <small>{c.phone}</small>}<div className="company-actions">{profile?.role === "admin" && <button type="button" className="icon-action edit-action" aria-label="Edit company" title="Edit company" onClick={() => startEditCompany(c)}><Icon name="edit" size={17} /></button>}<a className="icon-action map-action" href={c.latitude !== null && c.longitude !== null ? `kakaomap://look?p=${c.latitude},${c.longitude}` : `kakaomap://search?q=${encodeURIComponent(c.address)}`} aria-label="Open KakaoMap app" title="Open KakaoMap app"><Icon name="map" size={17} /></a><button type="button" className="icon-action photo-action" aria-label="Company photos" title="Company and box location photos" onClick={() => void openCompanyPhotos(c)}><Icon name="camera" size={17}/></button></div></div><span className="active-dot" /></article>)}
           {filteredCompanies.length === 0 && <div className="empty-state"><strong>No companies found</strong><p>Add companies from the administrator account.</p></div>}</div>
           {profile?.role === "admin" && <button className="secondary-button add-company-button" onClick={() => setShowCompanyForm((v) => !v)}><Icon name="plus" size={18} />{showCompanyForm ? "Close" : "Add company · 업체 추가"}</button>}
-          {(showCompanyForm || editingCompanyId) && profile?.role === "admin" && <form className="stack-form company-form" onSubmit={editingCompanyId ? updateCompany : saveCompany}><label>Korean name (optional)<input className="search-input" value={newCompany.name_ko} onChange={(e) => setNewCompany({...newCompany,name_ko:e.target.value})} /></label><label>English name<input className="search-input" value={newCompany.name_en} onChange={(e) => setNewCompany({...newCompany,name_en:e.target.value})} /></label><label>Address<input className="search-input" value={newCompany.address} onChange={(e) => setNewCompany({...newCompany,address:e.target.value})} placeholder="Enter address or use GPS location" /></label>
+          {(showCompanyForm || editingCompanyId) && profile?.role === "admin" && <form className="stack-form company-form" onSubmit={editingCompanyId ? updateCompany : saveCompany}><label>Korean name (optional)<input className="search-input" value={newCompany.name_ko} onChange={(e) => setNewCompany({...newCompany,name_ko:e.target.value})} /></label><label>English name<input className="search-input" value={newCompany.name_en} onChange={(e) => setNewCompany({...newCompany,name_en:e.target.value})} /></label><label>Address<input className="search-input" value={newCompany.address} onChange={(e) => setNewCompany({...newCompany,address:e.target.value})} placeholder="Enter address or use GPS location" /></label><label>Category / 업종<select className="search-input" value={newCompany.category} onChange={(e) => setNewCompany({...newCompany,category:e.target.value as CompanyCategory})}>{COMPANY_CATEGORIES.map((category) => <option key={category} value={category}>{companyCategoryLabel(category)}</option>)}</select></label>
           {!editingCompanyId && <div className="nearby-search-block">
             <button type="button" className="nearby-search-button" onClick={findNearbyPlaces} disabled={searchingNearby}>
               <Icon name="pin" size={19} />{searchingNearby ? "Searching within 200 m…" : "Find nearby businesses · 주변 업체 찾기"}
@@ -405,7 +426,7 @@ export default function Home() {
               </button>)}
             </div>}
           </div>}
-          <button type="button" className="secondary-button" onClick={useCurrentLocation} disabled={locating}>{locating ? "Getting location…" : "＋ Use current location / 현재 위치 추가"}</button>{companyLocation && <p className="small">GPS location saved: {companyLocation.latitude.toFixed(6)}, {companyLocation.longitude.toFixed(6)}</p>}<label>Phone<input className="search-input" value={newCompany.phone} onChange={(e) => setNewCompany({...newCompany,phone:e.target.value})} /></label><div className="company-actions"><button className="primary-button" disabled={saving}>{saving ? "Saving…" : editingCompanyId ? "Update company" : "Save company"}</button><button type="button" className="secondary-button" onClick={() => { setEditingCompanyId(null); setShowCompanyForm(false); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "" }); setCompanyLocation(null); }}>Cancel</button></div></form>}
+          <button type="button" className="secondary-button" onClick={useCurrentLocation} disabled={locating}>{locating ? "Getting location…" : "＋ Use current location / 현재 위치 추가"}</button>{companyLocation && <p className="small">GPS location saved: {companyLocation.latitude.toFixed(6)}, {companyLocation.longitude.toFixed(6)}</p>}<label>Phone<input className="search-input" value={newCompany.phone} onChange={(e) => setNewCompany({...newCompany,phone:e.target.value})} /></label><div className="company-actions"><button className="primary-button" disabled={saving}>{saving ? "Saving…" : editingCompanyId ? "Update company" : "Save company"}</button><button type="button" className="secondary-button" onClick={() => { setEditingCompanyId(null); setShowCompanyForm(false); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other" }); setCompanyLocation(null); }}>Cancel</button></div></form>}
         </section>
       </div>
       <section className="history-dashboard tab-panel tab-history">
