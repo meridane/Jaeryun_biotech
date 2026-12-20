@@ -320,13 +320,14 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 .collecta-map-tag-wrap{background:transparent;border:0}
 .collecta-map-tag{display:inline-block;max-width:180px;padding:6px 10px;border:1px solid #f0c8b4;border-radius:999px;background:#fff;color:#315c47;box-shadow:0 3px 12px rgba(20,50,35,.18);font:700 11px/1.2 Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .collecta-map-tag-wrap.leaflet-div-icon{background:transparent;border:0}
-.collecta-map-popup{display:flex;width:min(250px,calc(100vw - 64px));flex-direction:column;gap:9px;padding:13px 14px;border:1px solid #e8eee9;border-radius:14px;background:#fff;color:#31483c;box-shadow:0 8px 28px rgba(20,45,32,.2);font:12px/1.4 'DM Sans','Noto Sans KR',sans-serif}
+.collecta-map-popup{position:relative;display:flex;width:min(250px,calc(100vw - 64px));flex-direction:column;gap:9px;padding:14px 15px;border:2px solid #24352c;border-radius:19px;background:#fff;color:#31483c;box-shadow:4px 5px 0 rgba(23,53,39,.16);font:12px/1.4 'DM Sans','Noto Sans KR',sans-serif}
+.collecta-map-popup:after{content:"";position:absolute;left:calc(50% - 10px);bottom:-13px;width:18px;height:18px;background:#fff;border-right:2px solid #24352c;border-bottom:2px solid #24352c;transform:rotate(45deg);border-bottom-right-radius:4px}
 .collecta-map-popup-heading{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}
 .collecta-map-popup strong{min-width:0;font-size:14px;line-height:1.4;color:#173e2b;overflow-wrap:anywhere}
-.collecta-map-popup-close{width:25px;height:25px;flex:none;border:0;border-radius:8px;background:#f1f5f2;color:#65756b;font-size:19px;line-height:1}
-.collecta-map-status{align-self:flex-start;padding:4px 8px;border-radius:999px;background:#f2f4f3;color:#718078;font-size:10px;font-weight:700}
+.collecta-map-popup-close{width:25px;height:25px;flex:none;border:2px solid #24352c;border-radius:50%;background:#fff;color:#24352c;font-size:17px;font-weight:800;line-height:1}
+.collecta-map-status{align-self:flex-start;padding:4px 9px;border:1.5px solid #24352c;border-radius:999px;background:#fff5e9;color:#7a4a2c;font-size:10px;font-weight:800}
 .collecta-map-status.is-active{background:#e8f7ef;color:#168052}
-.collecta-map-popup-details{display:grid;grid-template-columns:1fr auto;gap:5px 12px;padding-top:8px;border-top:1px solid #edf1ee}
+.collecta-map-popup-details{display:grid;grid-template-columns:1fr auto;gap:5px 12px;padding-top:8px;border-top:1.5px dashed #cbd5ce}
 .collecta-map-popup-details small{color:#819087;font-size:10px}
 .collecta-map-popup-details span{color:#40554a;font-size:11px;font-weight:700;text-align:right;overflow-wrap:anywhere}
 @media(max-width:760px){.collecta-map-canvas{height:calc(100dvh - 255px);min-height:360px}.tab-map{padding:14px}.collecta-map-pin{width:40px;height:40px}.collecta-map-popup{width:min(235px,calc(100vw - 76px));padding:12px}.collecta-map-popup strong{font-size:13px}}
