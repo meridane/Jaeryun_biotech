@@ -8,7 +8,7 @@ type Profile = { id: string; display_name: string | null; role: "admin" | "drive
 type Collection = { id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null } | null; driver: { display_name: string | null } | null };
 type NearbyPlace = { id: string; place_name: string; category_name: string; collecta_category: string; phone: string; address_name: string; road_address_name: string; x: string; y: string; distance: string; place_url: string };
 
-function Icon({ name, size = 20 }: { name: "home" | "truck" | "building" | "history" | "plus" | "map" | "edit" | "logout" | "check" | "search" | "pin" | "boxes" | "hospital" | "school" | "restaurant" | "government" | "cafe" | "bakery" | "childcare" | "academy"; size?: number }) {
+function Icon({ name, size = 20 }: { name: "home" | "truck" | "building" | "history" | "plus" | "map" | "edit" | "logout" | "check" | "search" | "pin" | "boxes" | "hospital" | "school" | "restaurant" | "government" | "cafe" | "bakery" | "childcare" | "academy" | "locate" | "minus"; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
     home: <><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></>,
     truck: <><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.8"/><circle cx="17.5" cy="18" r="1.8"/></>,
@@ -29,7 +29,9 @@ function Icon({ name, size = 20 }: { name: "home" | "truck" | "building" | "hist
     cafe: <><path d="M4 8h13v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8ZM17 10h2a2 2 0 1 1 0 4h-2M7 3v2m4-2v2m4-2v2"/></>,
     bakery: <><path d="M4 11a8 8 0 0 1 16 0v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7Z"/><path d="M8 11V8m4 3V6m4 5V8"/></>,
     childcare: <><circle cx="12" cy="8" r="4"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7M10 8h.01M14 8h.01"/></>,
-    academy: <><path d="m3 9 9-6 9 6-9 6-9-6Z"/><path d="M7 12v5c3 2 7 2 10 0v-5"/></>
+    academy: <><path d="m3 9 9-6 9 6-9 6-9-6Z"/><path d="M7 12v5c3 2 7 2 10 0v-5"/></>,
+    locate: <><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></>,
+    minus: <path d="M5 12h14"/>
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
@@ -66,6 +68,7 @@ export default function Home() {
   const [newCompany, setNewCompany] = useState({ name_ko: "", name_en: "", address: "", phone: "" });
   const [companyLocation, setCompanyLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locating, setLocating] = useState(false);
+  const [locatingCollect, setLocatingCollect] = useState(false);
   const [nearbyPlaces, setNearbyPlaces] = useState<NearbyPlace[]>([]);
   const [searchingNearby, setSearchingNearby] = useState(false);
   const [nearbyRadius, setNearbyRadius] = useState(200);
@@ -120,6 +123,36 @@ export default function Home() {
     if (!supabase) return;
     await supabase.auth.signOut(); setUserEmail(null); setProfile(null); setCompanies([]); setHistory([]);
   }
+  function distanceMetres(aLat: number, aLng: number, bLat: number, bLng: number) {
+    const toRad = (value: number) => value * Math.PI / 180;
+    const dLat = toRad(bLat - aLat);
+    const dLng = toRad(bLng - aLng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
+    return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  }
+
+  function addCollectionByLocation() {
+    if (!navigator.geolocation) { setError("Geolocation is not supported by this browser."); return; }
+    setLocatingCollect(true); setError(""); setNotice("");
+    navigator.geolocation.getCurrentPosition((position) => {
+      const { latitude, longitude } = position.coords;
+      const nearest = companies
+        .filter((company) => company.latitude !== null && company.longitude !== null)
+        .map((company) => ({ company, distance: distanceMetres(latitude, longitude, company.latitude!, company.longitude!) }))
+        .sort((a, b) => a.distance - b.distance)[0];
+      setLocatingCollect(false);
+      if (!nearest) {
+        setError("No saved company has GPS coordinates. Ask an admin to add a location to the company first.");
+        return;
+      }
+      setSelectedCompany(nearest.company.id);
+      setNotice(`Nearest company selected: ${nearest.company.name_ko || nearest.company.name_en || "Company"} · ${Math.round(nearest.distance)} m away`);
+    }, (geoError) => {
+      setLocatingCollect(false);
+      setError(geoError.code === 1 ? "Location permission was denied. Allow location access in your browser." : "Unable to get your phone location. Try again.");
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+
   async function saveCollection(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase || !profile || profile.role !== "driver" && profile.role !== "admin") return;
@@ -252,8 +285,16 @@ export default function Home() {
       <div className="workspace-grid">
         <section className="panel tab-panel tab-collect"><div className="panel-heading"><div className="section-icon green-icon"><Icon name="truck" size={21} /></div><div><h2>Record a collection</h2><p className="muted">수거 등록 · Save a new collection</p></div></div>
           <form className="stack-form" onSubmit={saveCollection}>
+            <button type="button" className="location-collect-button" onClick={addCollectionByLocation} disabled={locatingCollect || companies.length === 0}>
+              <span className="location-collect-icon"><Icon name="locate" size={22} /></span>
+              <span><strong>{locatingCollect ? "Finding nearest company…" : "Add collect by localisation"}</strong><small>현재 위치로 가장 가까운 업체 자동 선택</small></span>
+              <span className="location-collect-arrow">›</span>
+            </button>
             <label>Company / 업체<select className="search-input" value={selectedCompany} onChange={(e) => setSelectedCompany(e.target.value)} required><option value="">Select a company</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.name_ko || c.name_en || "Unnamed company"}{c.name_ko && c.name_en ? " · " + c.name_en : ""}</option>)}</select></label>
-            <label>Number of boxes / 수거 박스 수<input className="search-input" type="number" min="1" step="1" value={boxCount} onChange={(e) => setBoxCount(e.target.value)} required /></label>
+            <div className="box-count-card">
+              <div className="box-count-heading"><span className="box-count-icon"><Icon name="boxes" size={23} /></span><span><strong>Number of boxes</strong><small>수거 박스 수</small></span></div>
+              <div className="box-stepper"><button type="button" aria-label="Decrease box count" onClick={() => setBoxCount(String(Math.max(1, (Number(boxCount) || 1) - 1)))}><Icon name="minus" size={20} /></button><strong>{boxCount || "1"}</strong><button type="button" aria-label="Increase box count" onClick={() => setBoxCount(String((Number(boxCount) || 1) + 1))}><Icon name="plus" size={20} /></button></div>
+            </div>
             <label>Notes / 메모 <textarea className="search-input notes-input" value={collectionNotes} onChange={(e) => setCollectionNotes(e.target.value)} placeholder="Optional notes…" /></label>
             <button className="primary-button save-button" disabled={saving || !profile?.is_active || companies.length === 0}><Icon name="check" size={19} />{saving ? "Saving…" : "Save collection · 수거 저장"}</button>
           </form>
