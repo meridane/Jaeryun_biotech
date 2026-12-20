@@ -65,7 +65,7 @@ export default function Home() {
   async function signIn() {
     if (!supabase) return;
     setError("");
-    const { error: authError } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
+    const { error: authError } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: "https://jaeryunbiotech.vercel.app" } });
     if (authError) setError(authError.message);
   }
   async function signOut() {
