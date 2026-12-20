@@ -302,3 +302,5 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 .company-category-label{font-size:10px!important;color:#e66b2e!important;font-weight:700}
 
 .photo-upload-spinner{width:22px;height:22px;border:3px solid #cfe5d7;border-top-color:#168052;border-radius:50%;display:block;animation:photo-upload-spin .75s linear infinite;pointer-events:none}@keyframes photo-upload-spin{to{transform:rotate(360deg)}}
+
+.camera-icon-button svg{display:block;width:25px;height:25px;flex:none}.collection-camera-row .camera-icon-button{margin-inline:auto;width:52px;height:52px;flex:0 0 52px;border-radius:15px}.collection-camera-row .camera-icon-button svg{width:27px;height:27px}
