@@ -58,7 +58,7 @@ function companyCategoryLabel(category: string) {
   return labels[category] || "Other";
 }
 function companyCategoryIcon(category: string): "hospital" | "school" | "restaurant" | "government" | "cafe" | "bakery" | "childcare" | "academy" | "building" {
-  return ["hospital","school","restaurant","government","cafe","bakery","childcare","academy"].includes(category) ? category as ReturnType<typeof companyCategoryIcon> : "building";
+  return ["hospital","school","restaurant","government","cafe","bakery","childcare","academy"].includes(category) ? category as "hospital" | "school" | "restaurant" | "government" | "cafe" | "bakery" | "childcare" | "academy" : "building";
 }
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
