@@ -85,6 +85,11 @@ export default function CollectaMap({ companies, history, language, active }: { 
         close.className = "collecta-map-popup-close";
         close.textContent = "×";
         close.setAttribute("aria-label", t("Close", "닫기"));
+        const navigate = document.createElement("button");
+        navigate.type = "button";
+        navigate.className = "collecta-map-navigate";
+        navigate.textContent = t("Open in KakaoMap", "카카오맵에서 길찾기");
+        navigate.setAttribute("aria-label", t("Get directions in KakaoMap", "카카오맵에서 길찾기"));
         heading.append(title, close);
         const status = document.createElement("span");
         status.className = latest ? "collecta-map-status is-active" : "collecta-map-status";
@@ -100,7 +105,12 @@ export default function CollectaMap({ companies, history, language, active }: { 
         const boxes = document.createElement("span");
         boxes.textContent = latest ? String(latest.box_count) : "—";
         details.append(dateLabel, date, boxesLabel, boxes);
-        popup.append(heading, status, details);
+        popup.append(heading, status, details, navigate);
+        navigate.addEventListener("click", (event) => {
+          event.stopPropagation();
+          const kakaoUrl = "https://map.kakao.com/link/to/" + encodeURIComponent(name) + "," + company.latitude + "," + company.longitude;
+          window.open(kakaoUrl, "_blank", "noopener,noreferrer");
+        });
         const info = new kakao.maps.CustomOverlay({ position, content: popup, xAnchor: 0.5, yAnchor: 1.12, zIndex: 50, clickable: true });
         markerNode.addEventListener("click", () => {
           if (selectedInfo) selectedInfo.setMap(null);
