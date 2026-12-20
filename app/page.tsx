@@ -203,5 +203,10 @@ export default function Home() {
       </section>
       <footer>COLLECTA · Food collection operations · v0.2.0</footer>
     </section>
+    <nav className="mobile-bottom-nav" aria-label="Main navigation">
+      <button className={activeTab === "collect" ? "active" : ""} onClick={() => setActiveTab("collect")}><Icon name="truck" size={21} /><span>Collect</span></button>
+      <button className={activeTab === "companies" ? "active" : ""} onClick={() => setActiveTab("companies")}><Icon name="building" size={21} /><span>Companies</span></button>
+      <button className={activeTab === "history" ? "active" : ""} onClick={() => setActiveTab("history")}><Icon name="history" size={21} /><span>History</span></button>
+    </nav>
   </main>;
 }
