@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; is_active: boolean };
+type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; latitude: number | null; longitude: number | null; is_active: boolean };
 type Profile = { id: string; display_name: string | null; role: "admin" | "driver"; is_active: boolean };
 type Collection = { id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null } | null; driver: { display_name: string | null } | null };
 
@@ -27,6 +27,7 @@ export default function Home() {
   const [companyLocation, setCompanyLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [showCompanyForm, setShowCompanyForm] = useState(false);
+  const [editingCompanyId, setEditingCompanyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -40,7 +41,7 @@ export default function Home() {
     setUserEmail(userData.user.email ?? null);
     const [{ data: profileData, error: profileError }, { data: companyData, error: companyError }, { data: historyData, error: historyError }] = await Promise.all([
       client.from("profiles").select("id, display_name, role, is_active").eq("id", userData.user.id).maybeSingle(),
-      client.from("companies").select("id, name_ko, name_en, address, phone, is_active").eq("is_active", true).order("name_ko"),
+      client.from("companies").select("id, name_ko, name_en, address, phone, latitude, longitude, is_active").eq("is_active", true).order("name_ko"),
       client.from("collections").select("id, box_count, collected_at, notes, company:companies(name_ko,name_en), driver:profiles!collections_driver_id_fkey(display_name)").order("collected_at", { ascending: false }).limit(12)
     ]);
     if (profileError) setError(profileError.message); else setProfile(profileData as Profile | null);
@@ -106,6 +107,33 @@ export default function Home() {
     setSaving(false);
   }
 
+  function startEditCompany(company: Company) {
+    setEditingCompanyId(company.id);
+    setNewCompany({ name_ko: company.name_ko ?? "", name_en: company.name_en ?? "", address: company.address.startsWith("GPS:") ? "" : company.address, phone: company.phone ?? "" });
+    setCompanyLocation(company.latitude !== null && company.longitude !== null ? { latitude: company.latitude, longitude: company.longitude } : null);
+    setShowCompanyForm(false);
+    setError(""); setNotice("");
+  }
+
+  async function updateCompany(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || profile?.role !== "admin" || !profile.is_active || !editingCompanyId) return;
+    if (!newCompany.address.trim() && !companyLocation) { setError("Enter an address or use the location button."); return; }
+    setSaving(true); setError(""); setNotice("");
+    const { error: updateError } = await supabase.from("companies").update({
+      name_ko: newCompany.name_ko.trim() || null,
+      name_en: newCompany.name_en.trim() || null,
+      address: newCompany.address.trim() || `GPS: ${companyLocation!.latitude}, ${companyLocation!.longitude}`,
+      latitude: companyLocation?.latitude ?? null,
+      longitude: companyLocation?.longitude ?? null,
+      phone: newCompany.phone.trim() || null,
+      updated_by: profile.id
+    }).eq("id", editingCompanyId);
+    if (updateError) setError(updateError.message);
+    else { setNotice("Company updated successfully."); setEditingCompanyId(null); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "" }); setCompanyLocation(null); await loadWorkspace(supabase); }
+    setSaving(false);
+  }
+
   function useCurrentLocation() {
     if (!navigator.geolocation) { setError("Geolocation is not supported by this browser."); return; }
     setLocating(true); setError("");
@@ -145,10 +173,10 @@ export default function Home() {
         </section>
         <section className="panel"><div className="panel-heading"><div><h2>Companies</h2><p className="muted">Search the shared company directory.</p></div><span className="count">{filteredCompanies.length}</span></div>
           <input className="search-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search / 업체 검색…" />
-          <div className="company-list">{filteredCompanies.map((c) => <article className="company-row" key={c.id}><div className="company-avatar">{(c.name_ko || c.name_en || "?").slice(0,1)}</div><div className="company-info"><strong>{c.name_ko || c.name_en || "Unnamed company"}</strong>{c.name_en && <span>{c.name_en}</span>}<small>{c.address}</small>{c.phone && <small>{c.phone}</small>}</div><span className="active-dot" /></article>)}
+          <div className="company-list">{filteredCompanies.map((c) => <article className="company-row" key={c.id}><div className="company-avatar">{(c.name_ko || c.name_en || "?").slice(0,1)}</div><div className="company-info"><strong>{c.name_ko || c.name_en || "Unnamed company"}</strong>{c.name_en && <span>{c.name_en}</span>}<small>{c.address}</small>{c.phone && <small>{c.phone}</small>}<div className="company-actions">{profile?.role === "admin" && <button type="button" className="text-button" onClick={() => startEditCompany(c)}>Edit · 수정</button>}<a className="text-button" href={c.latitude !== null && c.longitude !== null ? `https://map.kakao.com/link/map/${encodeURIComponent(c.name_ko || c.name_en || "Company")},${c.latitude},${c.longitude}` : `https://map.kakao.com/link/search/${encodeURIComponent(c.address)}`} target="_blank" rel="noopener noreferrer">KakaoMap · 지도</a></div></div><span className="active-dot" /></article>)}
           {filteredCompanies.length === 0 && <div className="empty-state"><strong>No companies found</strong><p>Add companies from the administrator account.</p></div>}</div>
           {profile?.role === "admin" && <button className="secondary-button" onClick={() => setShowCompanyForm((v) => !v)}>{showCompanyForm ? "Close" : "+ Add company · 업체 추가"}</button>}
-          {showCompanyForm && profile?.role === "admin" && <form className="stack-form company-form" onSubmit={saveCompany}><label>Korean name (optional)<input className="search-input" value={newCompany.name_ko} onChange={(e) => setNewCompany({...newCompany,name_ko:e.target.value})} /></label><label>English name<input className="search-input" value={newCompany.name_en} onChange={(e) => setNewCompany({...newCompany,name_en:e.target.value})} /></label><label>Address<input className="search-input" value={newCompany.address} onChange={(e) => setNewCompany({...newCompany,address:e.target.value})} placeholder="Enter address or use GPS location" /></label><button type="button" className="secondary-button" onClick={useCurrentLocation} disabled={locating}>{locating ? "Getting location…" : "＋ Use current location / 현재 위치 추가"}</button>{companyLocation && <p className="small">GPS location saved: {companyLocation.latitude.toFixed(6)}, {companyLocation.longitude.toFixed(6)}</p>}<label>Phone<input className="search-input" value={newCompany.phone} onChange={(e) => setNewCompany({...newCompany,phone:e.target.value})} /></label><button className="primary-button" disabled={saving}>{saving ? "Saving…" : "Save company"}</button></form>}
+          {(showCompanyForm || editingCompanyId) && profile?.role === "admin" && <form className="stack-form company-form" onSubmit={editingCompanyId ? updateCompany : saveCompany}><label>Korean name (optional)<input className="search-input" value={newCompany.name_ko} onChange={(e) => setNewCompany({...newCompany,name_ko:e.target.value})} /></label><label>English name<input className="search-input" value={newCompany.name_en} onChange={(e) => setNewCompany({...newCompany,name_en:e.target.value})} /></label><label>Address<input className="search-input" value={newCompany.address} onChange={(e) => setNewCompany({...newCompany,address:e.target.value})} placeholder="Enter address or use GPS location" /></label><button type="button" className="secondary-button" onClick={useCurrentLocation} disabled={locating}>{locating ? "Getting location…" : "＋ Use current location / 현재 위치 추가"}</button>{companyLocation && <p className="small">GPS location saved: {companyLocation.latitude.toFixed(6)}, {companyLocation.longitude.toFixed(6)}</p>}<label>Phone<input className="search-input" value={newCompany.phone} onChange={(e) => setNewCompany({...newCompany,phone:e.target.value})} /></label><div className="company-actions"><button className="primary-button" disabled={saving}>{saving ? "Saving…" : editingCompanyId ? "Update company" : "Save company"}</button><button type="button" className="secondary-button" onClick={() => { setEditingCompanyId(null); setShowCompanyForm(false); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "" }); setCompanyLocation(null); }}>Cancel</button></div></form>}
         </section>
       </div>
       <section className="panel history-panel"><div className="panel-heading"><div><h2>Collection history</h2><p className="muted">Latest entries from the shared team history.</p></div></div>
