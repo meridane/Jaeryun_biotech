@@ -47,6 +47,7 @@ export default function Home() {
   const [locating, setLocating] = useState(false);
   const [nearbyPlaces, setNearbyPlaces] = useState<NearbyPlace[]>([]);
   const [searchingNearby, setSearchingNearby] = useState(false);
+  const [nearbySearchOrigin, setNearbySearchOrigin] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null);
   const [showCompanyForm, setShowCompanyForm] = useState(false);
   const [editingCompanyId, setEditingCompanyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -174,6 +175,7 @@ export default function Home() {
       const latitude = position.coords.latitude;
       const longitude = position.coords.longitude;
       setCompanyLocation({ latitude, longitude });
+      setNearbySearchOrigin({ latitude, longitude, accuracy: position.coords.accuracy });
       try {
         const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
         if (sessionError || !sessionData.session?.access_token) throw new Error("Please sign in again to search nearby places.");
@@ -245,7 +247,7 @@ export default function Home() {
             <button type="button" className="nearby-search-button" onClick={findNearbyPlaces} disabled={searchingNearby}>
               <Icon name="pin" size={19} />{searchingNearby ? "Searching within 200 m…" : "Find nearby businesses · 주변 업체 찾기"}
             </button>
-            <p className="nearby-hint">Hospitals · Schools · Restaurants · Public offices · Cafes · 200 m</p>
+            <p className="nearby-hint">Hospitals · Schools · Restaurants · Public offices · Cafes · Bakeries · 200 m</p>\n            {nearbySearchOrigin && <p className="nearby-origin">GPS used: {nearbySearchOrigin.latitude.toFixed(6)}, {nearbySearchOrigin.longitude.toFixed(6)} · accuracy ±{Math.round(nearbySearchOrigin.accuracy)} m</p>}
             {nearbyPlaces.length > 0 && <div className="nearby-results"><div className="nearby-results-heading">Nearby places <span>{nearbyPlaces.length} found</span></div>
               {nearbyPlaces.map((place) => <button type="button" className="nearby-place" key={place.id} onClick={() => selectNearbyPlace(place)}>
                 <span className="nearby-place-icon"><Icon name="building" size={18} /></span>
