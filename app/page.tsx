@@ -44,7 +44,9 @@ export default function Home() {
   const [collectionNotes, setCollectionNotes] = useState("");
   const [newCompany, setNewCompany] = useState({ name_ko: "", name_en: "", address: "", phone: "" });
   const [companyLocation, setCompanyLocation] = useState<{ latitude: number; longitude: number } | null>(null);
-  const [locating, setLocating] = useState(false);\n  const [nearbyPlaces, setNearbyPlaces] = useState<NearbyPlace[]>([]);\n  const [searchingNearby, setSearchingNearby] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [nearbyPlaces, setNearbyPlaces] = useState<NearbyPlace[]>([]);
+  const [searchingNearby, setSearchingNearby] = useState(false);
   const [showCompanyForm, setShowCompanyForm] = useState(false);
   const [editingCompanyId, setEditingCompanyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
