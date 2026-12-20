@@ -174,3 +174,25 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 .nearby-icon-bakery{background:#fff5df;color:#b47a25}
 .nearby-icon-childcare{background:#fff0f6;color:#c34d89}
 .nearby-icon-building{background:#eaf6ef;color:#168456}
+
+
+/* Location-first collection action and tactile box counter */
+.location-collect-button{width:100%;display:flex;align-items:center;gap:13px;text-align:left;padding:14px;border:1px solid #cce8d8;border-radius:16px;background:linear-gradient(120deg,#e9f8ef 0%,#f2f8ff 100%);color:#175f46;box-shadow:0 5px 16px rgba(29,116,78,.07);transition:transform .18s,box-shadow .18s}
+.location-collect-button:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(29,116,78,.12)}
+.location-collect-button:disabled{opacity:.6;cursor:wait}
+.location-collect-icon{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;flex:none;background:linear-gradient(145deg,#168b60,#31b985);color:#fff;box-shadow:0 5px 12px rgba(22,139,96,.2)}
+.location-collect-button>span:nth-child(2){display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.location-collect-button strong{font-size:13px;font-weight:800}
+.location-collect-button small{font-size:10px;color:#668276;line-height:1.4}
+.location-collect-arrow{font-size:27px;color:#4c9a77;font-weight:500}
+.box-count-card{border:1px solid #e5ece8;border-radius:16px;padding:13px;background:linear-gradient(145deg,#fff,#f8fbf9);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.box-count-heading{display:flex;align-items:center;gap:10px}
+.box-count-icon{width:43px;height:43px;border-radius:14px;display:grid;place-items:center;background:#fff0df;color:#d78332}
+.box-count-heading>span:last-child{display:flex;flex-direction:column;gap:3px}
+.box-count-heading strong{font-size:12px;color:#34483d}
+.box-count-heading small{font-size:10px;color:#87958d}
+.box-stepper{display:flex;align-items:center;gap:13px}
+.box-stepper button{width:39px;height:39px;border:0;border-radius:12px;display:grid;place-items:center;background:#eaf5ef;color:#168456;box-shadow:inset 0 0 0 1px #d8ebdf}
+.box-stepper button:last-child{background:#168456;color:#fff;box-shadow:0 4px 10px rgba(22,132,86,.2)}
+.box-stepper strong{min-width:22px;text-align:center;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;color:#24382e}
+@media(max-width:760px){.location-collect-button{padding:13px;border-radius:15px}.location-collect-icon{width:44px;height:44px}.location-collect-button strong{font-size:12px}.box-count-card{padding:12px}.box-stepper{gap:9px}.box-stepper button{width:40px;height:40px}}
