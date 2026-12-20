@@ -4,11 +4,27 @@ import { createClient } from "@supabase/supabase-js";
 export const dynamic = "force-dynamic";
 
 const CATEGORY_GROUPS = [
-  { code: "HP8", label: "Hospital" },
-  { code: "SC4", label: "School" },
-  { code: "FD6", label: "Restaurant" },
-  { code: "PO3", label: "Public institution" },
-  { code: "CE7", label: "Cafe" },
+  { code: "HP8", label: "Hospital / 병원" },
+  { code: "SC4", label: "School / 학교" },
+  { code: "AC5", label: "Academy / 학원" },
+  { code: "FD6", label: "Restaurant / 음식점" },
+  { code: "PO3", label: "Public institution / 공공기관" },
+  { code: "CE7", label: "Cafe / 카페" },
+];
+
+const KEYWORD_SEARCHES = [
+  { query: "병원", label: "Hospital / 병원" },
+  { query: "의원", label: "Clinic / 의원" },
+  { query: "초등학교", label: "Elementary school / 초등학교" },
+  { query: "중학교", label: "Middle school / 중학교" },
+  { query: "고등학교", label: "High school / 고등학교" },
+  { query: "대학교", label: "University / 대학교" },
+  { query: "유치원", label: "Kindergarten / 유치원" },
+  { query: "어린이집", label: "Childcare / 어린이집" },
+  { query: "관공서", label: "Public office / 관공서" },
+  { query: "주민센터", label: "Community office / 주민센터" },
+  { query: "빵집", label: "Bakery / 빵집" },
+  { query: "음식점", label: "Restaurant / 음식점" },
 ];
 
 type KakaoPlace = {
@@ -16,6 +32,7 @@ type KakaoPlace = {
   place_name: string;
   category_name: string;
   category_group_name: string;
+  category_group_code: string;
   phone: string;
   address_name: string;
   road_address_name: string;
@@ -24,6 +41,16 @@ type KakaoPlace = {
   distance: string;
   place_url: string;
 };
+
+async function kakaoSearch(url: URL, kakaoKey: string): Promise<KakaoPlace[]> {
+  const response = await fetch(url, {
+    headers: { Authorization: `KakaoAK ${kakaoKey}` },
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error(`Kakao Local API returned ${response.status}.`);
+  const payload = await response.json() as { documents?: KakaoPlace[] };
+  return payload.documents ?? [];
+}
 
 export async function GET(request: NextRequest) {
   const authorization = request.headers.get("authorization");
@@ -57,7 +84,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const results = await Promise.all(CATEGORY_GROUPS.map(async (category) => {
+    const categoryRequests = CATEGORY_GROUPS.map(async (category) => {
       const url = new URL("https://dapi.kakao.com/v2/local/search/category.json");
       url.searchParams.set("category_group_code", category.code);
       url.searchParams.set("x", String(lng));
@@ -65,21 +92,42 @@ export async function GET(request: NextRequest) {
       url.searchParams.set("radius", "200");
       url.searchParams.set("sort", "distance");
       url.searchParams.set("size", "15");
-      const response = await fetch(url, {
-        headers: { Authorization: `KakaoAK ${kakaoKey}` },
-        cache: "no-store",
-      });
-      if (!response.ok) throw new Error(`Kakao Local API returned ${response.status}.`);
-      const payload = await response.json() as { documents: KakaoPlace[] };
-      return payload.documents.map((place) => ({ ...place, collecta_category: category.label }));
-    }));
+      const documents = await kakaoSearch(url, kakaoKey);
+      return documents.map((place) => ({ ...place, collecta_category: category.label }));
+    });
 
-    const unique = new Map<string, (KakaoPlace & { collecta_category: string })>();
-    for (const places of results) for (const place of places) {
-      if (!unique.has(place.id)) unique.set(place.id, place);
+    const keywordRequests = KEYWORD_SEARCHES.map(async (keyword) => {
+      const url = new URL("https://dapi.kakao.com/v2/local/search/keyword.json");
+      url.searchParams.set("query", keyword.query);
+      url.searchParams.set("x", String(lng));
+      url.searchParams.set("y", String(lat));
+      url.searchParams.set("radius", "200");
+      url.searchParams.set("sort", "distance");
+      url.searchParams.set("size", "15");
+      const documents = await kakaoSearch(url, kakaoKey);
+      return documents.map((place) => ({ ...place, collecta_category: keyword.label }));
+    });
+
+    const batches = await Promise.all([...categoryRequests, ...keywordRequests]);
+    const unique = new Map<string, KakaoPlace & { collecta_category: string }>();
+    for (const places of batches) {
+      for (const place of places) {
+        const distance = Number(place.distance);
+        if (!Number.isFinite(distance) || distance > 200) continue;
+        const existing = unique.get(place.id);
+        if (!existing || (!existing.category_group_name && place.category_group_name)) {
+          unique.set(place.id, place);
+        }
+      }
     }
     const places = Array.from(unique.values()).sort((a, b) => Number(a.distance) - Number(b.distance));
-    return NextResponse.json({ places, radius: 200 });
+    return NextResponse.json({
+      places,
+      radius: 200,
+      origin: { latitude: lat, longitude: lng },
+      total: places.length,
+      searchMode: "category-and-korean-keywords",
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Nearby search failed.";
     return NextResponse.json({ error: message }, { status: 502 });
