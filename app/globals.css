@@ -331,3 +331,7 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 .collecta-map-popup-details small{color:#819087;font-size:10px}
 .collecta-map-popup-details span{color:#40554a;font-size:11px;font-weight:700;text-align:right;overflow-wrap:anywhere}
 @media(max-width:760px){.collecta-map-canvas{height:calc(100dvh - 255px);min-height:360px}.tab-map{padding:14px}.collecta-map-pin{width:40px;height:40px}.collecta-map-popup{width:min(235px,calc(100vw - 76px));padding:12px}.collecta-map-popup strong{font-size:13px}}
+
+.collecta-map-navigate{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:39px;margin-top:2px;padding:8px 11px;border:0;border-radius:11px;background:#fee500;color:#191919;font:800 11px/1.2 'DM Sans','Noto Sans KR',sans-serif;cursor:pointer}
+.collecta-map-navigate:before{content:"↗";font-size:16px;font-weight:900}
+.collecta-map-navigate:active{transform:scale(.98);background:#f3d900}
