@@ -65,8 +65,8 @@ export default function CollectaMap({ companies, history, language, active }: { 
         const tag = L.divIcon({
           className: "collecta-map-tag-wrap",
           html: '<span class="collecta-map-pin" aria-hidden="true">' + flagForCompany(company.id) + '</span>',
-          iconSize: [28, 28],
-          iconAnchor: [14, 14]
+          iconSize: [48, 48],
+          iconAnchor: [24, 24]
         });
         const marker = L.marker([company.latitude, company.longitude], { icon: tag }).addTo(map);
         const popup = document.createElement("div");
