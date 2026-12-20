@@ -101,7 +101,7 @@ export default function CollectaMap({ companies, history, language, active }: { 
         boxes.textContent = latest ? String(latest.box_count) : "—";
         details.append(dateLabel, date, boxesLabel, boxes);
         popup.append(heading, status, details);
-        const info = new kakao.maps.CustomOverlay({ position, content: popup, xAnchor: 0.5, yAnchor: 1.22, zIndex: 20, clickable: true });
+        const info = new kakao.maps.CustomOverlay({ position, content: popup, xAnchor: 0.5, yAnchor: 1.12, zIndex: 50, clickable: true });
         markerNode.addEventListener("click", () => {
           if (selectedInfo) selectedInfo.setMap(null);
           selectedInfo = info;
