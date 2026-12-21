@@ -262,15 +262,37 @@ export default function Home() {
     }
     setSaving(false);
   }
+  async function geocodeCompanyAddress(address: string) {
+    if (!supabase) throw new Error("Please sign in again.");
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !sessionData.session?.access_token) throw new Error("Please sign in again to locate this address.");
+    const response = await fetch("/api/geocode", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session.access_token}` },
+      body: JSON.stringify({ address }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || "Could not find the address on the map.");
+    return { latitude: Number(payload.latitude), longitude: Number(payload.longitude) };
+  }
+
   async function saveCompany(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase || profile?.role !== "admin" || !profile.is_active) return;
     if (!newCompany.address.trim() && !companyLocation) { setError("Enter an address or use your current location."); return; }
     setSaving(true); setError(""); setNotice("");
+    let coordinates = companyLocation;
+    try {
+      if (newCompany.address.trim()) coordinates = await geocodeCompanyAddress(newCompany.address.trim());
+    } catch (geocodeError) {
+      setError(geocodeError instanceof Error ? geocodeError.message : "Could not locate this address.");
+      setSaving(false);
+      return;
+    }
     const { error: insertError } = await supabase.from("companies").insert({
       name_ko: newCompany.name_ko.trim() || null, name_en: newCompany.name_en.trim() || null,
-      address: newCompany.address.trim() || `GPS: ${companyLocation!.latitude}, ${companyLocation!.longitude}`,
-      latitude: companyLocation?.latitude ?? null, longitude: companyLocation?.longitude ?? null,
+      address: newCompany.address.trim() || `GPS: ${coordinates!.latitude}, ${coordinates!.longitude}`,
+      latitude: coordinates?.latitude ?? null, longitude: coordinates?.longitude ?? null,
       phone: newCompany.phone.trim() || null,
       category: newCompany.category,
       created_by: profile.id, updated_by: profile.id
@@ -327,12 +349,20 @@ export default function Home() {
     if (!supabase || profile?.role !== "admin" || !profile.is_active || !editingCompanyId) return;
     if (!newCompany.address.trim() && !companyLocation) { setError("Enter an address or use the location button."); return; }
     setSaving(true); setError(""); setNotice("");
+    let coordinates = companyLocation;
+    try {
+      if (newCompany.address.trim()) coordinates = await geocodeCompanyAddress(newCompany.address.trim());
+    } catch (geocodeError) {
+      setError(geocodeError instanceof Error ? geocodeError.message : "Could not locate this address.");
+      setSaving(false);
+      return;
+    }
     const { error: updateError } = await supabase.from("companies").update({
       name_ko: newCompany.name_ko.trim() || null,
       name_en: newCompany.name_en.trim() || null,
-      address: newCompany.address.trim() || `GPS: ${companyLocation!.latitude}, ${companyLocation!.longitude}`,
-      latitude: companyLocation?.latitude ?? null,
-      longitude: companyLocation?.longitude ?? null,
+      address: newCompany.address.trim() || `GPS: ${coordinates!.latitude}, ${coordinates!.longitude}`,
+      latitude: coordinates?.latitude ?? null,
+      longitude: coordinates?.longitude ?? null,
       phone: newCompany.phone.trim() || null,
       category: newCompany.category,
       updated_by: profile.id
