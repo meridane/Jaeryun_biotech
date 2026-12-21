@@ -25,6 +25,15 @@ const KEYWORD_SEARCHES = [
   { query: "주민센터", label: "Community office / 주민센터" },
   { query: "빵집", label: "Bakery / 빵집" },
   { query: "음식점", label: "Restaurant / 음식점" },
+  { query: "회사", label: "Company / 회사" },
+  { query: "기업", label: "Company / 기업" },
+  { query: "공장", label: "Factory / 공장" },
+  { query: "산업단지", label: "Industrial complex / 산업단지" },
+  { query: "제조업체", label: "Manufacturer / 제조업체" },
+  { query: "물류센터", label: "Logistics / 물류센터" },
+  { query: "창고", label: "Warehouse / 창고" },
+  { query: "사무실", label: "Office / 사무실" },
+  { query: "사업장", label: "Workplace / 사업장" },
 ];
 
 type KakaoPlace = {
@@ -103,7 +112,7 @@ export async function GET(request: NextRequest) {
       url.searchParams.set("query", keyword.query);
       url.searchParams.set("x", String(lng));
       url.searchParams.set("y", String(lat));
-      url.searchParams.set("radius", "200");
+      url.searchParams.set("radius", String(radius));
       url.searchParams.set("sort", "distance");
       url.searchParams.set("size", "15");
       const documents = await kakaoSearch(url, kakaoKey);
