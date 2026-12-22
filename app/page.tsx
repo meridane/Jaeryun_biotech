@@ -172,7 +172,7 @@ export default function Home() {
   const loadWorkspace = useCallback(async (client: SupabaseClient) => {
     const { data: userData, error: userError } = await client.auth.getUser();
     if (userError || !userData.user) {
-      setUserEmail(null); setProfile(null); setCompanies([]); setHistory([]); setLoading(false); return;
+      setUserEmail(null); setProfile(null); setCompanies([]); setHistory([]); setSavedRoutes([]); setLoading(false); return;
     }
     setUserEmail(userData.user.email ?? null);
     const [{ data: profileData, error: profileError }, { data: companyData, error: companyError }] = await Promise.all([
@@ -208,7 +208,7 @@ export default function Home() {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       setUserEmail(session?.user.email ?? null);
       if (session?.user) window.setTimeout(() => void loadWorkspace(supabase), 0);
-      else { setProfile(null); setCompanies([]); setHistory([]); }
+      else { setProfile(null); setCompanies([]); setHistory([]); setSavedRoutes([]); }
     });
     return () => listener.subscription.unsubscribe();
   }, [supabase, loadWorkspace]);
@@ -221,7 +221,7 @@ export default function Home() {
   }
   async function signOut() {
     if (!supabase) return;
-    await supabase.auth.signOut(); setUserEmail(null); setProfile(null); setCompanies([]); setHistory([]);
+    await supabase.auth.signOut(); setUserEmail(null); setProfile(null); setCompanies([]); setHistory([]); setSavedRoutes([]);
   }
   function distanceMetres(aLat: number, aLng: number, bLat: number, bLng: number) {
     const toRad = (value: number) => value * Math.PI / 180;
