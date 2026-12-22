@@ -386,3 +386,19 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 .route-kakao-button{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;min-height:50px;width:100%;background:#fee500;color:#191919;border-radius:12px;font-weight:800}
 .route-kakao-button:hover{background:#f5dc00}
 @media(max-width:760px){.route-map-canvas{height:320px;min-height:280px}.route-map-heading strong{font-size:13px}.route-map-heading span{font-size:10px}}
+
+/* Saved collection routes */
+.route-save-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;margin:15px 0 4px}
+.route-save-row input{width:100%;min-width:0;min-height:46px;padding:0 13px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font:inherit;font-size:12px}
+.route-save-row .primary-button{min-width:125px}
+.saved-route-panel{margin-top:20px;padding:17px;border:1px solid var(--line);border-radius:15px;background:#fff}
+.saved-route-heading{display:flex;align-items:center;gap:9px;margin-bottom:12px;font-size:13px}
+.saved-route-heading span{display:grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:8px;background:#fff0e8;color:var(--green);font-size:10px;font-weight:800}
+.saved-route-list{display:flex;flex-direction:column;gap:8px}
+.saved-route-item{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #edf0ee;border-radius:11px;background:#fbfcfb}
+.saved-route-item>div{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.saved-route-item strong{font-size:12px;overflow-wrap:anywhere}
+.saved-route-item small{font-size:10px;color:var(--muted)}
+.saved-route-item .secondary-button{min-height:36px;margin:0;padding:7px 11px;font-size:10px;white-space:nowrap}
+.saved-route-delete{width:34px;height:34px;flex:none;border:1px solid #f0d8d2;border-radius:9px;background:#fff;color:#b34b39;font-size:20px;line-height:1}
+@media(max-width:520px){.route-save-row{grid-template-columns:1fr}.route-save-row .primary-button{width:100%;min-height:45px}.saved-route-panel{padding:13px}.saved-route-item{gap:6px;padding:8px}.saved-route-item .secondary-button{padding:7px 9px}}
