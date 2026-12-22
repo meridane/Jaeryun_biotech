@@ -335,3 +335,39 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 .collecta-map-navigate{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:39px;margin-top:2px;padding:8px 11px;border:0;border-radius:11px;background:#fee500;color:#191919;font:800 11px/1.2 'DM Sans','Noto Sans KR',sans-serif;cursor:pointer}
 .collecta-map-navigate:before{content:"↗";font-size:16px;font-weight:900}
 .collecta-map-navigate:active{transform:scale(.98);background:#f3d900}
+
+
+/* Collect Route Manager */
+.route-toolbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.route-company-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.route-company-option{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fbfcfb;min-width:0}
+.route-company-option input{width:18px;height:18px;accent-color:var(--green);flex:none}
+.route-company-copy{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.route-company-copy strong{font-size:13px}
+.route-company-copy small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.route-company-option em{font-size:10px;color:#a0a9a4;font-style:normal;white-space:nowrap}
+.route-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding-top:15px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.route-actions .primary-button{white-space:nowrap}
+.route-result{margin-top:22px;padding:18px;border:1px solid #f1d8ca;border-radius:16px;background:#fffaf7}
+.route-result-heading{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.route-result-heading h3{font-size:16px;margin:0 0 5px}
+.route-result-heading p{font-size:11px;max-width:620px}
+.route-result-heading>strong{font-size:20px;color:var(--green);white-space:nowrap}
+.route-stop-list{list-style:none;padding:0;margin:16px 0 0;display:flex;flex-direction:column;gap:9px}
+.route-stop-list li{display:flex;align-items:center;gap:12px;padding:12px;background:#fff;border:1px solid var(--line);border-radius:12px}
+.route-stop-number{width:29px;height:29px;display:grid;place-items:center;border-radius:50%;background:var(--mint);color:var(--green);font-weight:800;font-size:12px;flex:none}
+.route-stop-copy{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.route-stop-copy strong{font-size:13px}
+.route-stop-copy small{font-size:10px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.route-map-link{font-size:11px;font-weight:800;color:var(--green);text-decoration:none;border:1px solid #f0d4c5;border-radius:9px;padding:8px 10px;flex:none}
+@media(max-width:760px){
+  .mobile-bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .route-company-list{grid-template-columns:1fr}
+  .route-company-option{padding:13px 11px}
+  .route-actions{align-items:stretch;flex-direction:column}
+  .route-actions .primary-button{width:100%;min-height:48px}
+  .route-result{padding:14px}
+  .route-result-heading>strong{font-size:17px}
+  .mobile-tab-collect .tab-route,.mobile-tab-companies .tab-route,.mobile-tab-history .tab-route,.mobile-tab-map .tab-route{display:none}
+  .mobile-tab-route .workspace-grid,.mobile-tab-route .history-dashboard,.mobile-tab-route .tab-map{display:none}
+}
