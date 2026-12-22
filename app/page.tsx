@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import CollectaMap from "./collecta-map";
+import CollectRouteMap from "./collect-route-map";
 
 type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; category: string; latitude: number | null; longitude: number | null; is_active: boolean };
 type Profile = { id: string; display_name: string | null; role: "admin" | "driver"; is_active: boolean };
@@ -278,6 +279,27 @@ export default function Home() {
     const previous = index === 0 ? routeStartLocation : { latitude: orderedRouteCompanies[index - 1].latitude!, longitude: orderedRouteCompanies[index - 1].longitude! };
     return total + (previous ? distanceMetres(previous.latitude, previous.longitude, company.latitude!, company.longitude!) : 0);
   }, 0);
+  const kakaoRouteUrl = (() => {
+    if (orderedRouteCompanies.length < 2) return null;
+    const hasCurrentOrigin = !!routeStartLocation;
+    const origin = routeStartLocation || {
+      latitude: orderedRouteCompanies[0].latitude!,
+      longitude: orderedRouteCompanies[0].longitude!
+    };
+    const destinations = hasCurrentOrigin ? orderedRouteCompanies : orderedRouteCompanies.slice(1);
+    if (destinations.length === 0) return null;
+    const included = destinations.slice(0, 7);
+    const params = new URLSearchParams({
+      sp: `${origin.latitude},${origin.longitude}`,
+      ep: `${included[included.length - 1].latitude},${included[included.length - 1].longitude}`,
+      by: "car"
+    });
+    included.slice(0, -1).forEach((company, index) => {
+      if (index < 5) params.set(index === 0 ? "vp" : `vp${index + 1}`, `${company.latitude},${company.longitude}`);
+    });
+    return { url: `https://m.map.kakao.com/scheme/route?${params.toString()}`, includedCount: included.length + (hasCurrentOrigin ? 0 : 1), totalCount: orderedRouteCompanies.length };
+  })();
+
 
   function addCollectionByLocation() {
     if (!navigator.geolocation) { setError("Geolocation is not supported by this browser."); return; }
@@ -691,6 +713,13 @@ export default function Home() {
             return <li key={company.id}><span className="route-stop-number">{index+1}</span><span className="route-stop-copy"><strong>{name}</strong><small>{company.address}{leg !== null ? ` · ${(leg/1000).toFixed(1)} km from previous stop` : ""}</small></span><a href={kakaoUrl} target="_blank" rel="noreferrer" className="route-map-link">{language === "ko" ? "지도" : "Map"}</a></li>;
           })}</ol>
           <p className="small" style={{marginTop:12}}>* {language === "ko" ? "예상 총 직선거리이며 실제 주행거리가 아닙니다." : "Estimated total straight-line distance, not driving distance."}</p>
+          <div className="route-map-actions">
+            {kakaoRouteUrl && <a className="primary-button route-kakao-button" href={kakaoRouteUrl.url} target="_blank" rel="noreferrer">
+              {language === "ko" ? "전체 경로를 카카오맵에서 열기" : "Open multi-stop route in KakaoMap"}
+            </a>}
+            {kakaoRouteUrl && kakaoRouteUrl.includedCount < kakaoRouteUrl.totalCount && <p className="route-map-disclaimer">{language === "ko" ? `카카오맵 링크는 한 번에 최대 7개 방문 지점만 전달합니다. 처음 ${kakaoRouteUrl.includedCount}개 지점을 엽니다.` : `KakaoMap supports up to 7 route points in this link. Opening the first ${kakaoRouteUrl.includedCount} of ${kakaoRouteUrl.totalCount} selected stops.`}</p>}
+          </div>
+          <CollectRouteMap stops={orderedRouteCompanies.map((company) => ({id:company.id,name:company.name_ko || company.name_en || "Company",latitude:company.latitude!,longitude:company.longitude!}))} origin={routeStartLocation} language={language} />
         </div>}
       </section>
 
