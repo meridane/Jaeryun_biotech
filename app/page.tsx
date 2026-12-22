@@ -155,6 +155,10 @@ export default function Home() {
     return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
   });
   const [selectedDailyCollectionId, setSelectedDailyCollectionId] = useState<string | null>(null);
+  const [editingCollectionId, setEditingCollectionId] = useState<string | null>(null);
+  const [editCollectionCompanyId, setEditCollectionCompanyId] = useState("");
+  const [editCollectionBoxCount, setEditCollectionBoxCount] = useState("1");
+  const [editCollectionNotes, setEditCollectionNotes] = useState("");
 
   const loadWorkspace = useCallback(async (client: SupabaseClient) => {
     const { data: userData, error: userError } = await client.auth.getUser();
@@ -236,6 +240,37 @@ export default function Home() {
       setLocatingCollect(false);
       setError(geoError.code === 1 ? "Location permission was denied. Allow location access in your browser." : "Unable to get your phone location. Try again.");
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+
+  function startEditCollection(item: Collection) {
+    setEditingCollectionId(item.id);
+    setEditCollectionCompanyId(item.company_id);
+    setEditCollectionBoxCount(String(item.box_count));
+    setEditCollectionNotes(item.notes || "");
+    setError(""); setNotice("");
+  }
+
+  async function updateCollection(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || profile?.role !== "admin" || !profile.is_active || !editingCollectionId) return;
+    const count = Number(editCollectionBoxCount);
+    if (!editCollectionCompanyId || !Number.isInteger(count) || count < 1) {
+      setError(language === "ko" ? "업체를 선택하고 올바른 박스 수를 입력하세요." : "Choose a company and enter a valid box count.");
+      return;
+    }
+    setSaving(true); setError(""); setNotice("");
+    const { error: updateError } = await supabase.from("collections").update({
+      company_id: editCollectionCompanyId,
+      box_count: count,
+      notes: editCollectionNotes.trim() || null
+    }).eq("id", editingCollectionId);
+    if (updateError) setError(updateError.message);
+    else {
+      setNotice(language === "ko" ? "수거 기록이 수정되었습니다. 변경 내역이 감사 로그에 저장되었습니다." : "Collection updated. The change has been recorded in the audit log.");
+      setEditingCollectionId(null);
+      await loadWorkspace(supabase);
+    }
+    setSaving(false);
   }
 
   async function saveCollection(event: React.FormEvent<HTMLFormElement>) {
@@ -521,6 +556,14 @@ export default function Home() {
                   </div>
                   <div style={{marginTop:14}}><small className="muted">{language === "ko" ? "수거 메모" : "Collection notes"}</small><p style={{margin:"5px 0 0",whiteSpace:"pre-wrap"}}>{selectedDailyCollection.notes || (language === "ko" ? "메모 없음" : "No notes added.")}</p></div>
                   <p className="small muted" style={{marginTop:14}}>ID: {selectedDailyCollection.id}</p>
+                  {profile?.role === "admin" && <button type="button" className="secondary-button" style={{marginTop:12}} onClick={() => startEditCollection(selectedDailyCollection)}><Icon name="edit" size={17}/>{language === "ko" ? "수거 기록 수정" : "Edit collection"}</button>}
+                  {editingCollectionId === selectedDailyCollection.id && <form className="stack-form" style={{marginTop:16,paddingTop:16,borderTop:"1px solid var(--border, #e5e7eb)"}} onSubmit={updateCollection}>
+                    <h3>{language === "ko" ? "수거 기록 수정" : "Correct collection record"}</h3>
+                    <label>{language === "ko" ? "업체" : "Company"}<select className="search-input" value={editCollectionCompanyId} onChange={(e) => setEditCollectionCompanyId(e.target.value)} required>{companies.map((c) => <option key={c.id} value={c.id}>{c.name_ko || c.name_en || "Unnamed company"}{c.name_ko && c.name_en ? " · " + c.name_en : ""}</option>)}</select></label>
+                    <label>{language === "ko" ? "박스 수량" : "Number of boxes"}<input className="search-input" type="number" min="1" step="1" value={editCollectionBoxCount} onChange={(e) => setEditCollectionBoxCount(e.target.value)} required /></label>
+                    <label>{language === "ko" ? "메모" : "Notes"}<textarea className="search-input notes-input" value={editCollectionNotes} onChange={(e) => setEditCollectionNotes(e.target.value)} /></label>
+                    <div className="company-actions"><button className="primary-button" disabled={saving}>{saving ? (language === "ko" ? "저장 중…" : "Saving…") : (language === "ko" ? "변경 저장" : "Save correction")}</button><button type="button" className="secondary-button" disabled={saving} onClick={() => setEditingCollectionId(null)}>{language === "ko" ? "취소" : "Cancel"}</button></div>
+                  </form>}
                 </article>}
               </div>}
           </section>
