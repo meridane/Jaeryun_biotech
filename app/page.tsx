@@ -149,7 +149,7 @@ export default function Home() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [activeTab, setActiveTab] = useState<"collect" | "companies" | "history" | "map">("history");
+  const [activeTab, setActiveTab] = useState<"collect" | "companies" | "history" | "map" | "route">("history");
   const [collectionDay, setCollectionDay] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
@@ -159,6 +159,10 @@ export default function Home() {
   const [editCollectionCompanyId, setEditCollectionCompanyId] = useState("");
   const [editCollectionBoxCount, setEditCollectionBoxCount] = useState("1");
   const [editCollectionNotes, setEditCollectionNotes] = useState("");
+  const [routeSelectedIds, setRouteSelectedIds] = useState<string[]>([]);
+  const [routeOrderIds, setRouteOrderIds] = useState<string[]>([]);
+  const [routeStartLocation, setRouteStartLocation] = useState<{latitude:number;longitude:number} | null>(null);
+  const [gettingRouteStart, setGettingRouteStart] = useState(false);
 
   const loadWorkspace = useCallback(async (client: SupabaseClient) => {
     const { data: userData, error: userError } = await client.auth.getUser();
@@ -219,6 +223,61 @@ export default function Home() {
     const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
     return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
   }
+
+
+  function toggleRouteCompany(companyId: string) {
+    setRouteSelectedIds((current) => current.includes(companyId) ? current.filter((id) => id !== companyId) : [...current, companyId]);
+    setRouteOrderIds([]);
+  }
+
+  function useRouteStartLocation() {
+    if (!navigator.geolocation) { setError("Geolocation is not supported by this browser."); return; }
+    setGettingRouteStart(true); setError("");
+    navigator.geolocation.getCurrentPosition((position) => {
+      setRouteStartLocation({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+      setGettingRouteStart(false);
+      setNotice(language === "ko" ? "출발 위치가 현재 위치로 설정되었습니다." : "Your current location is set as the route starting point.");
+    }, (geoError) => {
+      setGettingRouteStart(false);
+      setError(geoError.code === 1 ? "Location permission was denied. Allow location access in your browser." : "Unable to get your location. Try again.");
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+
+  function optimizeCollectionRoute() {
+    const remaining = routeSelectedIds.map((id) => companies.find((company) => company.id === id))
+      .filter((company): company is Company => !!company && company.latitude !== null && company.longitude !== null);
+    if (remaining.length === 0) {
+      setError(language === "ko" ? "GPS 좌표가 등록된 업체를 선택하세요." : "Select companies with saved GPS coordinates.");
+      return;
+    }
+    const missing = routeSelectedIds.length - remaining.length;
+    let current = routeStartLocation;
+    const ordered: Company[] = [];
+    while (remaining.length) {
+      let nearestIndex = 0;
+      if (current) {
+        let best = Number.POSITIVE_INFINITY;
+        remaining.forEach((company, index) => {
+          const d = distanceMetres(current!.latitude, current!.longitude, company.latitude!, company.longitude!);
+          if (d < best) { best = d; nearestIndex = index; }
+        });
+      }
+      const next = remaining.splice(nearestIndex, 1)[0];
+      ordered.push(next);
+      current = { latitude: next.latitude!, longitude: next.longitude! };
+    }
+    setRouteOrderIds(ordered.map((company) => company.id));
+    setError("");
+    setNotice(missing > 0
+      ? (language === "ko" ? `GPS 좌표가 없는 업체 ${missing}곳은 경로에서 제외했습니다.` : `${missing} selected compan${missing === 1 ? "y has" : "ies have"} no GPS coordinates and were excluded.`)
+      : (language === "ko" ? "추천 방문 순서가 생성되었습니다." : "Suggested visit order generated."));
+  }
+
+  const orderedRouteCompanies = routeOrderIds.map((id) => companies.find((company) => company.id === id)).filter((company): company is Company => !!company);
+  const estimatedRouteMetres = orderedRouteCompanies.reduce((total, company, index) => {
+    const previous = index === 0 ? routeStartLocation : { latitude: orderedRouteCompanies[index - 1].latitude!, longitude: orderedRouteCompanies[index - 1].longitude! };
+    return total + (previous ? distanceMetres(previous.latitude, previous.longitude, company.latitude!, company.longitude!) : 0);
+  }, 0);
 
   function addCollectionByLocation() {
     if (!navigator.geolocation) { setError("Geolocation is not supported by this browser."); return; }
@@ -600,6 +659,41 @@ export default function Home() {
           <button type="button" className="secondary-button" onClick={useCurrentLocation} disabled={locating}>{locating ? t("Getting location…") : "＋ " + t("Use current location / 현재 위치 추가")}</button>{companyLocation && <p className="small">GPS location saved: {companyLocation.latitude.toFixed(6)}, {companyLocation.longitude.toFixed(6)}</p>}<label>{t("Phone")}<input className="search-input" value={newCompany.phone} onChange={(e) => setNewCompany({...newCompany,phone:e.target.value})} /></label><div className="company-actions"><button className="primary-button" disabled={saving}>{saving ? t("Saving…") : editingCompanyId ? t("Update company") : t("Save company")}</button><button type="button" className="secondary-button" onClick={() => { setEditingCompanyId(null); setShowCompanyForm(false); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other" }); setCompanyLocation(null); }}>{t("Cancel")}</button></div></form>}
         </section>
       </div>
+
+      <section className="panel tab-panel tab-route">
+        <div className="panel-heading"><div className="section-icon green-icon"><Icon name="map" size={21}/></div><div><h2>{language === "ko" ? "수거 경로 관리자" : "Collect Route Manager"}</h2><p className="muted">{language === "ko" ? "방문할 업체를 선택하면 간단한 방문 순서를 추천합니다." : "Choose the companies to visit and get a simple optimized visit order."}</p></div></div>
+        <div className="route-toolbar">
+          <button type="button" className="secondary-button" style={{marginTop:0}} onClick={useRouteStartLocation} disabled={gettingRouteStart}><Icon name="locate" size={17}/>{gettingRouteStart ? (language === "ko" ? "위치 확인 중…" : "Getting location…") : (language === "ko" ? "현재 위치에서 출발" : "Start from my location")}</button>
+          <span className="small" style={{margin:0}}>{routeStartLocation ? (language === "ko" ? "출발지: 현재 위치" : "Start: current location") : (language === "ko" ? "출발지 미설정 · 첫 업체부터 시작" : "No start point · starts at the first selected company")}</span>
+        </div>
+        <div className="route-company-list">
+          {companies.map((company) => {
+            const hasGps = company.latitude !== null && company.longitude !== null;
+            return <label className="route-company-option" key={company.id}>
+              <input type="checkbox" checked={routeSelectedIds.includes(company.id)} onChange={() => toggleRouteCompany(company.id)} disabled={!hasGps}/>
+              <span className="route-company-copy"><strong>{company.name_ko || company.name_en || "Company"}</strong><small>{company.address}</small></span>
+              {!hasGps && <em>{language === "ko" ? "GPS 없음" : "No GPS"}</em>}
+            </label>;
+          })}
+          {companies.length === 0 && <div className="empty-state">{language === "ko" ? "등록된 업체가 없습니다." : "No companies registered."}</div>}
+        </div>
+        <div className="route-actions">
+          <span>{routeSelectedIds.length} {language === "ko" ? "개 업체 선택" : "companies selected"}</span>
+          <button type="button" className="primary-button" onClick={optimizeCollectionRoute} disabled={routeSelectedIds.length === 0}>{language === "ko" ? "최적 순서 추천" : "Suggest best order"}</button>
+        </div>
+        {orderedRouteCompanies.length > 0 && <div className="route-result">
+          <div className="route-result-heading"><div><h3>{language === "ko" ? "추천 방문 순서" : "Suggested visit order"}</h3><p className="muted">{language === "ko" ? "직선거리 기준의 간단한 근사 경로입니다. 실제 도로 거리와 교통 상황은 지도 앱에서 확인하세요." : "A simple straight-line estimate, not live road routing. Check actual roads and traffic in your map app."}</p></div><strong>{(estimatedRouteMetres / 1000).toFixed(1)} km*</strong></div>
+          <ol className="route-stop-list">{orderedRouteCompanies.map((company,index) => {
+            const previous = index === 0 ? routeStartLocation : {latitude:orderedRouteCompanies[index-1].latitude!,longitude:orderedRouteCompanies[index-1].longitude!};
+            const leg = previous ? distanceMetres(previous.latitude,previous.longitude,company.latitude!,company.longitude!) : null;
+            const name = company.name_ko || company.name_en || "Company";
+            const kakaoUrl = `https://map.kakao.com/link/to/${encodeURIComponent(name)},${company.latitude},${company.longitude}`;
+            return <li key={company.id}><span className="route-stop-number">{index+1}</span><span className="route-stop-copy"><strong>{name}</strong><small>{company.address}{leg !== null ? ` · ${(leg/1000).toFixed(1)} km from previous stop` : ""}</small></span><a href={kakaoUrl} target="_blank" rel="noreferrer" className="route-map-link">{language === "ko" ? "지도" : "Map"}</a></li>;
+          })}</ol>
+          <p className="small" style={{marginTop:12}}>* {language === "ko" ? "예상 총 직선거리이며 실제 주행거리가 아닙니다." : "Estimated total straight-line distance, not driving distance."}</p>
+        </div>}
+      </section>
+
       <section className="history-dashboard tab-panel tab-history">
         <div className="history-dashboard-heading"><div><p className="eyebrow">{t("PERFORMANCE OVERVIEW")}</p><h2>{t("Collection analytics")}</h2><p className="muted">{t("Team activity, collected boxes and company performance.")}</p></div><div className="period-switch">{(["7","30","90","all"] as const).map((period) => <button type="button" key={period} className={historyPeriod === period ? "active" : ""} onClick={() => setHistoryPeriod(period)}>{period === "all" ? "All time" : ` ${period} days`}</button>)}</div></div>
         <div className="analytics-kpis">
@@ -637,6 +731,7 @@ export default function Home() {
       <button className={activeTab === "collect" ? "active" : ""} onClick={() => setActiveTab("collect")}><Icon name="truck" size={21} /><span>{t("Collect")}</span></button>
       <button className={activeTab === "companies" ? "active" : ""} onClick={() => setActiveTab("companies")}><Icon name="building" size={21} /><span>{t("Companies")}</span></button>
       <button className={activeTab === "map" ? "active" : ""} onClick={() => setActiveTab("map")}><Icon name="map" size={21} /><span>{language === "ko" ? "지도" : "Map"}</span></button>
+      <button className={activeTab === "route" ? "active" : ""} onClick={() => setActiveTab("route")}><Icon name="locate" size={21} /><span>{language === "ko" ? "경로" : "Route"}</span></button>
     </nav>
   </main>;
 }
