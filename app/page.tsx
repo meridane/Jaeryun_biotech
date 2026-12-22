@@ -274,7 +274,8 @@ export default function Home() {
       : (language === "ko" ? "추천 방문 순서가 생성되었습니다." : "Suggested visit order generated."));
   }
 
-  const orderedRouteCompanies = routeOrderIds.map((id) => companies.find((company) => company.id === id)).filter((company): company is Company => !!company);
+  const orderedRouteCompanies = useMemo(() => routeOrderIds.map((id) => companies.find((company) => company.id === id)).filter((company): company is Company => !!company), [routeOrderIds, companies]);
+  const routeMapStops = useMemo(() => orderedRouteCompanies.map((company) => ({id:company.id,name:company.name_ko || company.name_en || "Company",latitude:company.latitude!,longitude:company.longitude!})), [orderedRouteCompanies]);
   const estimatedRouteMetres = orderedRouteCompanies.reduce((total, company, index) => {
     const previous = index === 0 ? routeStartLocation : { latitude: orderedRouteCompanies[index - 1].latitude!, longitude: orderedRouteCompanies[index - 1].longitude! };
     return total + (previous ? distanceMetres(previous.latitude, previous.longitude, company.latitude!, company.longitude!) : 0);
@@ -719,7 +720,7 @@ export default function Home() {
             </a>}
             {kakaoRouteUrl && kakaoRouteUrl.includedCount < kakaoRouteUrl.totalCount && <p className="route-map-disclaimer">{language === "ko" ? `카카오맵 링크는 한 번에 최대 7개 방문 지점만 전달합니다. 처음 ${kakaoRouteUrl.includedCount}개 지점을 엽니다.` : `KakaoMap supports up to 7 route points in this link. Opening the first ${kakaoRouteUrl.includedCount} of ${kakaoRouteUrl.totalCount} selected stops.`}</p>}
           </div>
-          <CollectRouteMap stops={orderedRouteCompanies.map((company) => ({id:company.id,name:company.name_ko || company.name_en || "Company",latitude:company.latitude!,longitude:company.longitude!}))} origin={routeStartLocation} language={language} />
+          <CollectRouteMap stops={routeMapStops} origin={routeStartLocation} language={language} />
         </div>}
       </section>
 
