@@ -324,30 +324,39 @@ export default function Home() {
   }
 
   const orderedRouteCompanies = useMemo(() => routeOrderIds.map((id) => companies.find((company) => company.id === id)).filter((company): company is Company => !!company), [routeOrderIds, companies]);
-  const routeMapStops = useMemo(() => orderedRouteCompanies.map((company) => ({id:company.id,name:company.name_ko || company.name_en || "Company",latitude:company.latitude!,longitude:company.longitude!})), [orderedRouteCompanies]);
+  const unloadingDestination = { id: "jaeryun-unloading", name: "Jaeryun Biotech · 하차 / Unloading", address: "경북 김천시 오송길 125-36", latitude: 36.145374, longitude: 128.149872 };
+  const routeMapStops = useMemo(() => [
+    ...orderedRouteCompanies.map((company) => ({id:company.id,name:company.name_ko || company.name_en || "Company",latitude:company.latitude!,longitude:company.longitude!})),
+    ...(orderedRouteCompanies.length ? [{id:unloadingDestination.id,name:unloadingDestination.name,latitude:unloadingDestination.latitude,longitude:unloadingDestination.longitude}] : [])
+  ], [orderedRouteCompanies]);
   const estimatedRouteMetres = orderedRouteCompanies.reduce((total, company, index) => {
     const previous = index === 0 ? routeStartLocation : { latitude: orderedRouteCompanies[index - 1].latitude!, longitude: orderedRouteCompanies[index - 1].longitude! };
     return total + (previous ? distanceMetres(previous.latitude, previous.longitude, company.latitude!, company.longitude!) : 0);
-  }, 0);
+  }, 0) + (orderedRouteCompanies.length ? distanceMetres(orderedRouteCompanies[orderedRouteCompanies.length - 1].latitude!, orderedRouteCompanies[orderedRouteCompanies.length - 1].longitude!, unloadingDestination.latitude, unloadingDestination.longitude) : 0);
   const kakaoRouteUrl = (() => {
-    if (orderedRouteCompanies.length < 2) return null;
+    if (orderedRouteCompanies.length === 0) return null;
     const hasCurrentOrigin = !!routeStartLocation;
     const origin = routeStartLocation || {
       latitude: orderedRouteCompanies[0].latitude!,
       longitude: orderedRouteCompanies[0].longitude!
     };
-    const destinations = hasCurrentOrigin ? orderedRouteCompanies : orderedRouteCompanies.slice(1);
-    if (destinations.length === 0) return null;
-    const included = destinations.slice(0, 7);
+    const routeDestinations = [
+      ...(hasCurrentOrigin ? orderedRouteCompanies : orderedRouteCompanies.slice(1)),
+      unloadingDestination
+    ];
+    // KakaoMap route links accept a limited number of stops. Keep the final unloading point even when the route is long.
+    const included = routeDestinations.length <= 6
+      ? routeDestinations
+      : [...routeDestinations.slice(0, 5), unloadingDestination];
     const params = new URLSearchParams({
       sp: `${origin.latitude},${origin.longitude}`,
       ep: `${included[included.length - 1].latitude},${included[included.length - 1].longitude}`,
       by: "car"
     });
-    included.slice(0, -1).forEach((company, index) => {
-      if (index < 5) params.set(index === 0 ? "vp" : `vp${index + 1}`, `${company.latitude},${company.longitude}`);
+    included.slice(0, -1).forEach((stop, index) => {
+      if (index < 5) params.set(index === 0 ? "vp" : `vp${index + 1}`, `${stop.latitude},${stop.longitude}`);
     });
-    return { url: `https://m.map.kakao.com/scheme/route?${params.toString()}`, includedCount: included.length + (hasCurrentOrigin ? 0 : 1), totalCount: orderedRouteCompanies.length };
+    return { url: `https://m.map.kakao.com/scheme/route?${params.toString()}`, includedCount: included.length + (hasCurrentOrigin ? 0 : 1), totalCount: routeDestinations.length + (hasCurrentOrigin ? 0 : 1) };
   })();
 
 
@@ -761,7 +770,9 @@ export default function Home() {
             const name = company.name_ko || company.name_en || "Company";
             const kakaoUrl = `https://map.kakao.com/link/to/${encodeURIComponent(name)},${company.latitude},${company.longitude}`;
             return <li key={company.id}><span className="route-stop-number">{index+1}</span><span className="route-stop-copy"><strong>{name}</strong><small>{company.address}{leg !== null ? ` · ${(leg/1000).toFixed(1)} km from previous stop` : ""}</small></span><a href={kakaoUrl} target="_blank" rel="noreferrer" className="route-map-link">{language === "ko" ? "지도" : "Map"}</a></li>;
-          })}</ol>
+          })}
+            <li key={unloadingDestination.id} className="route-unloading-stop"><span className="route-stop-number">{orderedRouteCompanies.length+1}</span><span className="route-stop-copy"><strong>{language === "ko" ? "재륜바이오텍 · 하차 지점" : "Jaeryun Biotech · Unloading point"}</strong><small>{unloadingDestination.address} · {language === "ko" ? "최종 하차 장소" : "Final unloading destination"}</small></span><a href={`https://map.kakao.com/link/search/${encodeURIComponent("재륜바이오텍 경북 김천시 오송길 125-36")}`} target="_blank" rel="noreferrer" className="route-map-link">{language === "ko" ? "지도" : "Map"}</a></li>
+          </ol>
           <p className="small" style={{marginTop:12}}>* {language === "ko" ? "예상 총 직선거리이며 실제 주행거리가 아닙니다." : "Estimated total straight-line distance, not driving distance."}</p>
           <div className="route-save-row">
             <input aria-label={language === "ko" ? "경로 이름" : "Route name"} value={routeSaveName} onChange={(event) => setRouteSaveName(event.target.value)} placeholder={language === "ko" ? "경로 이름 (선택)" : "Route name (optional)"} maxLength={80}/>
