@@ -361,7 +361,7 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 .route-stop-copy small{font-size:10px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
 .route-map-link{font-size:11px;font-weight:800;color:var(--green);text-decoration:none;border:1px solid #f0d4c5;border-radius:9px;padding:8px 10px;flex:none}
 @media(max-width:760px){
-  .mobile-bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .mobile-bottom-nav{grid-template-columns:repeat(6,minmax(0,1fr))}
   .route-company-list{grid-template-columns:1fr}
   .route-company-option{padding:13px 11px}
   .route-actions{align-items:stretch;flex-direction:column}
@@ -403,3 +403,13 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 .saved-route-item .secondary-button{min-height:36px;margin:0;padding:7px 11px;font-size:10px;white-space:nowrap}
 .saved-route-delete{width:34px;height:34px;flex:none;border:1px solid #f0d8d2;border-radius:9px;background:#fff;color:#b34b39;font-size:20px;line-height:1}
 @media(max-width:520px){.route-save-row{grid-template-columns:1fr}.route-save-row .primary-button{width:100%;min-height:45px}.saved-route-panel{padding:13px}.saved-route-item{gap:6px;padding:8px}.saved-route-item .secondary-button{padding:7px 9px}}
+
+/* Dedicated grape collection page */
+.tab-grape{display:none}
+.mobile-tab-grape .tab-grape{display:block}
+.mobile-tab-grape .workspace-grid,.mobile-tab-grape .history-dashboard,.mobile-tab-grape .tab-route,.mobile-tab-grape .tab-map{display:none!important}
+.grape-destination{display:flex;flex-direction:column;gap:6px;padding:15px 17px;margin:14px 0;border:1px solid #e8b66a;background:#fffaf0;border-radius:13px}
+.grape-destination strong{font-size:13px}.grape-destination span{font-size:14px;font-weight:800}.grape-destination small{font-size:11px;color:var(--muted)}
+.grape-company-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:16px 0}
+.grape-route-panel{margin-top:18px}
+@media(max-width:760px){.grape-company-list{grid-template-columns:1fr}.grape-route-panel{padding:15px}.mobile-tab-grape .content{padding-bottom:24px}}
