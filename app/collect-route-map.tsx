@@ -66,7 +66,7 @@ export default function CollectRouteMap({ stops, origin, language }: { stops: Ro
         bounds.extend(position);
         path.push(position);
         const node = document.createElement("div");
-        node.className = "route-map-number";
+        node.className = stop.id === "jaeryun-unloading" ? "route-map-number route-map-unloading" : "route-map-number";
         node.textContent = String(index + 1);
         node.title = stop.name;
         new kakao.maps.CustomOverlay({ position, content: node, yAnchor: 1.1, zIndex: 20 + index }).setMap(map);
