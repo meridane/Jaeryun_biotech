@@ -6,7 +6,7 @@ import CollectaMap from "./collecta-map";
 import CollectRouteMap from "./collect-route-map";
 import GrapeRouteManager from "./grape-route-manager";
 
-type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; category: string; latitude: number | null; longitude: number | null; is_active: boolean };
+type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; category: string; latitude: number | null; longitude: number | null; is_active: boolean; is_grape_source: boolean };
 type Profile = { id: string; display_name: string | null; role: "admin" | "driver"; is_active: boolean };
 type Collection = { id: string; company_id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null } | null; driver: { display_name: string | null } | null };
 type NearbyPlace = { id: string; place_name: string; category_name: string; collecta_category: string; phone: string; address_name: string; road_address_name: string; x: string; y: string; distance: string; place_url: string };
@@ -178,7 +178,7 @@ export default function Home() {
     setUserEmail(userData.user.email ?? null);
     const [{ data: profileData, error: profileError }, { data: companyData, error: companyError }] = await Promise.all([
       client.from("profiles").select("id, display_name, role, is_active").eq("id", userData.user.id).maybeSingle(),
-      client.from("companies").select("id, name_ko, name_en, address, phone, category, latitude, longitude, is_active").eq("is_active", true).order("name_ko")
+      client.from("companies").select("id, name_ko, name_en, address, phone, category, latitude, longitude, is_active, is_grape_source").eq("is_active", true).order("name_ko")
     ]);
     let allHistory: Collection[] = [];
     let historyError: { message: string } | null = null;
@@ -827,7 +827,7 @@ export default function Home() {
         </section>
       </div>}
       <section className="panel tab-map"><div className="panel-heading"><div className="section-icon green-icon"><Icon name="map" size={21}/></div><div><h2>{language === "ko" ? "업체 지도" : "Company map"}</h2><p className="muted">{language === "ko" ? "업체 위치와 마지막 수거 정보" : "Company locations and latest collection details"}</p></div></div><CollectaMap companies={companies} history={history} language={language} active={activeTab === "map" || (typeof window !== "undefined" && window.innerWidth > 760)}/></section>
-      <div className={`tab-panel tab-grape${activeTab === "grape" ? " active" : ""}`}><GrapeRouteManager companies={companies} supabase={supabase} language={language}/></div>
+      <div className={`tab-panel tab-grape${activeTab === "grape" ? " active" : ""}`}><GrapeRouteManager companies={companies.filter((company) => company.is_grape_source)} supabase={supabase} language={language} canManage={profile?.role === "admin" && profile.is_active}/></div>
       <footer>COLLECTA · Food collection operations · v0.2.0</footer>
     </section>
     <nav className="mobile-bottom-nav" aria-label="Main navigation">
