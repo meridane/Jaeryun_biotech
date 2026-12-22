@@ -150,6 +150,11 @@ export default function Home() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [activeTab, setActiveTab] = useState<"collect" | "companies" | "history" | "map">("history");
+  const [collectionDay, setCollectionDay] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
+  });
+  const [selectedDailyCollectionId, setSelectedDailyCollectionId] = useState<string | null>(null);
 
   const loadWorkspace = useCallback(async (client: SupabaseClient) => {
     const { data: userData, error: userError } = await client.auth.getUser();
@@ -450,6 +455,13 @@ export default function Home() {
     return { key, label: date.toLocaleDateString("en", {weekday:"short"}), collections: dayItems.length, boxes: dayItems.reduce((sum,item) => sum + Number(item.box_count || 0),0) };
   });
   const maxDailyBoxes = Math.max(1, ...chartDays.map((day) => day.boxes));
+  const dailyCollections = history.filter((item) => {
+    const d = new Date(item.collected_at);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    return key === collectionDay;
+  });
+  const dailyBoxes = dailyCollections.reduce((sum, item) => sum + Number(item.box_count || 0), 0);
+  const selectedDailyCollection = dailyCollections.find((item) => item.id === selectedDailyCollectionId) || dailyCollections[0] || null;
 
   if (!supabase) return <main className="setup-screen"><section className="setup-card"><img className="brand-logo-large" src="/icon.svg" alt="COLLECTA BIOTECH" /><p className="eyebrow">{t("FOOD COLLECTION OPERATIONS")}</p><h1>COLLECTA</h1><p className="brand-subtitle">BIOTECH</p><p className="muted">Connect the Supabase environment variables in Vercel to activate the application.</p><div className="notice"><strong>{t("Configuration required")}</strong><span>Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in Vercel → Project Settings → Environment Variables, then redeploy.</span></div></section></main>;
   if (loading) return <main className="center-screen"><div className="loader" /><p>{t("Loading COLLECTA…")}</p></main>;
@@ -481,6 +493,37 @@ export default function Home() {
             <button className="primary-button save-button" disabled={saving || !profile?.is_active || companies.length === 0}><Icon name="check" size={19} />{saving ? t("Saving…") : t("Save collection · 수거 저장")}</button>
           </form>
           {companies.length === 0 && <p className="small">{t("No active companies are registered yet.")}</p>}
+          <section aria-label="Daily collection details" style={{marginTop:24,paddingTop:22,borderTop:"1px solid var(--border, #e5e7eb)"}}>
+            <div className="panel-heading" style={{alignItems:"center",flexWrap:"wrap"}}>
+              <div><h2>{language === "ko" ? "일일 수거 상세" : "Daily collection details"}</h2><p className="muted">{language === "ko" ? "선택한 날짜의 모든 수거 기록" : "All collection records for the selected day"}</p></div>
+              <label style={{display:"flex",alignItems:"center",gap:8}}><span className="small">{language === "ko" ? "날짜" : "Date"}</span><input aria-label="Collection date" type="date" className="search-input" style={{width:"auto"}} value={collectionDay} onChange={(e) => {setCollectionDay(e.target.value);setSelectedDailyCollectionId(null);}} /></label>
+            </div>
+            <div className="stats-grid" style={{margin:"14px 0"}}>
+              <article className="stat-card"><span>{language === "ko" ? "수거 횟수" : "Collections"}</span><strong>{dailyCollections.length}</strong></article>
+              <article className="stat-card"><span>{language === "ko" ? "수거 박스" : "Boxes collected"}</span><strong>{dailyBoxes.toLocaleString()}</strong></article>
+              <article className="stat-card"><span>{language === "ko" ? "업체 수" : "Companies visited"}</span><strong>{new Set(dailyCollections.map((item) => item.company_id)).size}</strong></article>
+            </div>
+            {dailyCollections.length === 0 ? <div className="empty-state"><strong>{language === "ko" ? "이 날짜에 수거 기록이 없습니다." : "No collections recorded for this date."}</strong><p>{language === "ko" ? "날짜를 변경하거나 새 수거를 등록하세요." : "Choose another date or record a new collection."}</p></div> :
+              <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,260px),1fr))",gap:14}}>
+                <div style={{display:"grid",gap:8,alignContent:"start"}}>
+                  {dailyCollections.map((item) => <button type="button" key={item.id} onClick={() => setSelectedDailyCollectionId(item.id)} aria-pressed={(selectedDailyCollection?.id === item.id)} style={{textAlign:"left",padding:14,borderRadius:12,border:selectedDailyCollection?.id === item.id ? "2px solid var(--primary, #16a34a)" : "1px solid var(--border, #e5e7eb)",background:selectedDailyCollection?.id === item.id ? "var(--surface-soft, #f0fdf4)" : "var(--surface, #fff)",color:"inherit",cursor:"pointer"}}>
+                    <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"}}><strong>{item.company?.name_ko || item.company?.name_en || "Company"}</strong><span className="history-box-badge"><Icon name="boxes" size={14}/>{item.box_count}</span></div>
+                    <small className="muted">{new Date(item.collected_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · {item.driver?.display_name || "Driver"}</small>
+                  </button>)}
+                </div>
+                {selectedDailyCollection && <article className="analytics-card" style={{padding:18,alignSelf:"start"}}>
+                  <p className="eyebrow">{language === "ko" ? "수거 기록 상세" : "COLLECTION RECORD"}</p>
+                  <h3 style={{margin:"4px 0 12px"}}>{selectedDailyCollection.company?.name_ko || selectedDailyCollection.company?.name_en || "Company"}</h3>
+                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+                    <div><small className="muted">{language === "ko" ? "수거 날짜" : "Date & time"}</small><strong style={{display:"block"}}>{new Date(selectedDailyCollection.collected_at).toLocaleString()}</strong></div>
+                    <div><small className="muted">{language === "ko" ? "박스 수" : "Boxes"}</small><strong style={{display:"block",fontSize:24}}>{selectedDailyCollection.box_count}</strong></div>
+                    <div><small className="muted">{language === "ko" ? "담당 기사" : "Driver"}</small><strong style={{display:"block"}}>{selectedDailyCollection.driver?.display_name || "—"}</strong></div>
+                  </div>
+                  <div style={{marginTop:14}}><small className="muted">{language === "ko" ? "수거 메모" : "Collection notes"}</small><p style={{margin:"5px 0 0",whiteSpace:"pre-wrap"}}>{selectedDailyCollection.notes || (language === "ko" ? "메모 없음" : "No notes added.")}</p></div>
+                  <p className="small muted" style={{marginTop:14}}>ID: {selectedDailyCollection.id}</p>
+                </article>}
+              </div>}
+          </section>
         </section>
         <section className="panel tab-panel tab-companies"><div className="panel-heading"><div className="section-icon blue-icon"><Icon name="building" size={21} /></div><div><h2>{t("Companies")}</h2><p className="muted">{t("Search the shared company directory.")}</p></div><span className="count">{filteredCompanies.length}</span></div>
           <input className="search-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search / 업체 검색…")} />
