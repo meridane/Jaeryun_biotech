@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import CollectaMap from "./collecta-map";
 import CollectRouteMap from "./collect-route-map";
+import GrapeRouteManager from "./grape-route-manager";
 
 type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; category: string; latitude: number | null; longitude: number | null; is_active: boolean };
 type Profile = { id: string; display_name: string | null; role: "admin" | "driver"; is_active: boolean };
@@ -151,7 +152,7 @@ export default function Home() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [activeTab, setActiveTab] = useState<"collect" | "companies" | "history" | "map" | "route">("history");
+  const [activeTab, setActiveTab] = useState<"collect" | "companies" | "history" | "map" | "route" | "grape">("history");
   const [collectionDay, setCollectionDay] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
@@ -826,6 +827,7 @@ export default function Home() {
         </section>
       </div>}
       <section className="panel tab-map"><div className="panel-heading"><div className="section-icon green-icon"><Icon name="map" size={21}/></div><div><h2>{language === "ko" ? "업체 지도" : "Company map"}</h2><p className="muted">{language === "ko" ? "업체 위치와 마지막 수거 정보" : "Company locations and latest collection details"}</p></div></div><CollectaMap companies={companies} history={history} language={language} active={activeTab === "map" || (typeof window !== "undefined" && window.innerWidth > 760)}/></section>
+      <div className={`tab-panel tab-grape${activeTab === "grape" ? " active" : ""}`}><GrapeRouteManager companies={companies} supabase={supabase} language={language}/></div>
       <footer>COLLECTA · Food collection operations · v0.2.0</footer>
     </section>
     <nav className="mobile-bottom-nav" aria-label="Main navigation">
@@ -834,6 +836,7 @@ export default function Home() {
       <button className={activeTab === "companies" ? "active" : ""} onClick={() => setActiveTab("companies")}><Icon name="building" size={21} /><span>{t("Companies")}</span></button>
       <button className={activeTab === "map" ? "active" : ""} onClick={() => setActiveTab("map")}><Icon name="map" size={21} /><span>{language === "ko" ? "지도" : "Map"}</span></button>
       <button className={activeTab === "route" ? "active" : ""} onClick={() => setActiveTab("route")}><Icon name="locate" size={21} /><span>{language === "ko" ? "경로" : "Route"}</span></button>
+      <button className={activeTab === "grape" ? "active" : ""} onClick={() => setActiveTab("grape")}><span aria-hidden="true">🍇</span><span>{language === "ko" ? "포도 수거" : "Grape"}</span></button>
     </nav>
   </main>;
 }
