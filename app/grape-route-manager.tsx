@@ -38,6 +38,7 @@ function distance(a:Point,b:Point) {
 
 export default function GrapeRouteManager({ companies, supabase, language, canManage }: { companies:Company[]; supabase:SupabaseClient|null; language:"en"|"ko"; canManage:boolean }) {
   const [selectedId,setSelectedId]=useState("");
+  const [resolvedPoints,setResolvedPoints]=useState<Record<string,Point>>({});
   const [start,setStart]=useState<Point|null>(null);
   const [gettingStart,setGettingStart]=useState(false);
   const [unloadPoint,setUnloadPoint]=useState<Point|null>(null);
@@ -54,7 +55,15 @@ export default function GrapeRouteManager({ companies, supabase, language, canMa
   const mapHost=useRef<HTMLDivElement>(null);
   const ko=language==="ko";
   const selected=companies.find(c=>c.id===selectedId)||null;
-  const selectedPoint=selected?.latitude!==null&&selected?.latitude!==undefined&&selected?.longitude!==null&&selected?.longitude!==undefined?{latitude:selected.latitude,longitude:selected.longitude}:null;
+  const selectedPoint=selected?(selected.latitude!==null&&selected.longitude!==null?{latitude:selected.latitude,longitude:selected.longitude}:resolvedPoints[selected.id]||null):null;
+
+  useEffect(()=>{
+    if(!selected||selectedPoint||!selected.address)return;
+    const key=process.env.NEXT_PUBLIC_KAKAO_MAP_KEY;if(!key)return;
+    let cancelled=false;
+    loadKakao(key).then(kakao=>geocode(kakao,selected.address)).then(point=>{if(!cancelled)setResolvedPoints(current=>({...current,[selected.id]:point}));}).catch(e=>{if(!cancelled)setMapError(e instanceof Error?e.message:"Could not locate the selected company.");});
+    return()=>{cancelled=true;};
+  },[selected?.id,selected?.address,selectedPoint?.latitude,selectedPoint?.longitude]);
 
   useEffect(()=>{
     let cancelled=false;
