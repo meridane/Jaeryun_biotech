@@ -371,3 +371,19 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
   .mobile-tab-collect .tab-route,.mobile-tab-companies .tab-route,.mobile-tab-history .tab-route,.mobile-tab-map .tab-route{display:none}
   .mobile-tab-route .workspace-grid,.mobile-tab-route .history-dashboard,.mobile-tab-route .tab-map{display:none}
 }
+
+
+/* Full route map and KakaoMap multi-stop handoff */
+.route-map-wrap{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+.route-map-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px}
+.route-map-heading strong{font-size:14px}
+.route-map-heading span{font-size:11px;color:var(--muted)}
+.route-map-canvas{height:360px;min-height:300px;border-radius:15px;overflow:hidden;border:1px solid var(--line)}
+.route-map-disclaimer{font-size:10px;color:var(--muted);line-height:1.5;margin:9px 0 0}
+.route-map-number{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:grid;place-items:center;background:#f0783c;border:2px solid #fff;box-shadow:0 2px 7px rgba(0,0,0,.22);color:#fff;font-size:12px;font-weight:800}
+.route-map-number::first-letter{transform:rotate(45deg)}
+.route-map-origin{background:#17211f;color:#fff;border:2px solid #fff;border-radius:999px;padding:6px 10px;font-size:10px;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap}
+.route-map-actions{margin-top:16px}
+.route-kakao-button{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;min-height:50px;width:100%;background:#fee500;color:#191919;border-radius:12px;font-weight:800}
+.route-kakao-button:hover{background:#f5dc00}
+@media(max-width:760px){.route-map-canvas{height:320px;min-height:280px}.route-map-heading strong{font-size:13px}.route-map-heading span{font-size:10px}}
