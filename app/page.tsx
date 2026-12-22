@@ -9,6 +9,7 @@ type Company = { id: string; name_ko: string | null; name_en: string | null; add
 type Profile = { id: string; display_name: string | null; role: "admin" | "driver"; is_active: boolean };
 type Collection = { id: string; company_id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null } | null; driver: { display_name: string | null } | null };
 type NearbyPlace = { id: string; place_name: string; category_name: string; collecta_category: string; phone: string; address_name: string; road_address_name: string; x: string; y: string; distance: string; place_url: string };
+type SavedRoute = { id: string; name: string; company_ids: string[]; ordered_company_ids: string[]; start_location: { latitude: number; longitude: number } | null; created_at: string };
 
 function Icon({ name, size = 20 }: { name: "home" | "truck" | "building" | "history" | "plus" | "map" | "edit" | "logout" | "check" | "search" | "pin" | "boxes" | "hospital" | "school" | "restaurant" | "government" | "cafe" | "bakery" | "childcare" | "academy" | "locate" | "minus" | "camera" | "image"; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
@@ -164,6 +165,9 @@ export default function Home() {
   const [routeOrderIds, setRouteOrderIds] = useState<string[]>([]);
   const [routeStartLocation, setRouteStartLocation] = useState<{latitude:number;longitude:number} | null>(null);
   const [gettingRouteStart, setGettingRouteStart] = useState(false);
+  const [savedRoutes, setSavedRoutes] = useState<SavedRoute[]>([]);
+  const [routeSaveName, setRouteSaveName] = useState("");
+  const [savingRoute, setSavingRoute] = useState(false);
 
   const loadWorkspace = useCallback(async (client: SupabaseClient) => {
     const { data: userData, error: userError } = await client.auth.getUser();
@@ -186,6 +190,8 @@ export default function Home() {
       allHistory = allHistory.concat(page);
       if (page.length < 1000) break;
     }
+    const { data: savedRouteData, error: savedRouteError } = await client.from("saved_routes").select("id,name,company_ids,ordered_company_ids,start_location,created_at").order("created_at", { ascending: false });
+    if (!savedRouteError) setSavedRoutes((savedRouteData ?? []) as SavedRoute[]);
     if (profileError) setError(profileError.message); else setProfile(profileData as Profile | null);
     if (companyError) setError(companyError.message); else {
       const rows = (companyData ?? []) as Company[];
@@ -242,6 +248,49 @@ export default function Home() {
       setGettingRouteStart(false);
       setError(geoError.code === 1 ? "Location permission was denied. Allow location access in your browser." : "Unable to get your location. Try again.");
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+
+  async function saveCurrentRoute() {
+    if (!supabase || orderedRouteCompanies.length === 0) return;
+    const name = routeSaveName.trim() || (language === "ko" ? `수거 경로 ${new Date().toLocaleDateString("ko-KR")}` : `Collection route ${new Date().toLocaleDateString()}`);
+    setSavingRoute(true); setError(""); setNotice("");
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData.user) {
+      setError(language === "ko" ? "로그인 후 경로를 저장하세요." : "Please sign in to save this route.");
+      setSavingRoute(false); return;
+    }
+    const { data, error: saveError } = await supabase.from("saved_routes").insert({
+      user_id: userData.user.id,
+      name,
+      company_ids: routeSelectedIds,
+      ordered_company_ids: orderedRouteCompanies.map((company) => company.id),
+      start_location: routeStartLocation
+    }).select("id,name,company_ids,ordered_company_ids,start_location,created_at").single();
+    if (saveError) setError(saveError.message);
+    else {
+      setSavedRoutes((current) => [data as SavedRoute, ...current]);
+      setRouteSaveName("");
+      setNotice(language === "ko" ? "경로가 저장되었습니다." : "Route saved successfully.");
+    }
+    setSavingRoute(false);
+  }
+
+  function loadSavedRoute(route: SavedRoute) {
+    const availableIds = new Set(companies.map((company) => company.id));
+    const selected = route.company_ids.filter((id) => availableIds.has(id));
+    const ordered = route.ordered_company_ids.filter((id) => availableIds.has(id));
+    setRouteSelectedIds(selected);
+    setRouteOrderIds(ordered);
+    setRouteStartLocation(route.start_location);
+    setNotice(language === "ko" ? `저장된 경로 "${route.name}"을 불러왔습니다.` : `Loaded saved route "${route.name}".`);
+    setError("");
+  }
+
+  async function deleteSavedRoute(routeId: string) {
+    if (!supabase) return;
+    const { error: deleteError } = await supabase.from("saved_routes").delete().eq("id", routeId);
+    if (deleteError) setError(deleteError.message);
+    else setSavedRoutes((current) => current.filter((route) => route.id !== routeId));
   }
 
   function optimizeCollectionRoute() {
@@ -714,6 +763,10 @@ export default function Home() {
             return <li key={company.id}><span className="route-stop-number">{index+1}</span><span className="route-stop-copy"><strong>{name}</strong><small>{company.address}{leg !== null ? ` · ${(leg/1000).toFixed(1)} km from previous stop` : ""}</small></span><a href={kakaoUrl} target="_blank" rel="noreferrer" className="route-map-link">{language === "ko" ? "지도" : "Map"}</a></li>;
           })}</ol>
           <p className="small" style={{marginTop:12}}>* {language === "ko" ? "예상 총 직선거리이며 실제 주행거리가 아닙니다." : "Estimated total straight-line distance, not driving distance."}</p>
+          <div className="route-save-row">
+            <input aria-label={language === "ko" ? "경로 이름" : "Route name"} value={routeSaveName} onChange={(event) => setRouteSaveName(event.target.value)} placeholder={language === "ko" ? "경로 이름 (선택)" : "Route name (optional)"} maxLength={80}/>
+            <button type="button" className="primary-button" onClick={saveCurrentRoute} disabled={savingRoute}>{savingRoute ? (language === "ko" ? "저장 중…" : "Saving…") : (language === "ko" ? "경로 저장" : "Save route")}</button>
+          </div>
           <div className="route-map-actions">
             {kakaoRouteUrl && <a className="primary-button route-kakao-button" href={kakaoRouteUrl.url} target="_blank" rel="noreferrer">
               {language === "ko" ? "전체 경로를 카카오맵에서 열기" : "Open multi-stop route in KakaoMap"}
@@ -721,6 +774,14 @@ export default function Home() {
             {kakaoRouteUrl && kakaoRouteUrl.includedCount < kakaoRouteUrl.totalCount && <p className="route-map-disclaimer">{language === "ko" ? `카카오맵 링크는 한 번에 최대 7개 방문 지점만 전달합니다. 처음 ${kakaoRouteUrl.includedCount}개 지점을 엽니다.` : `KakaoMap supports up to 7 route points in this link. Opening the first ${kakaoRouteUrl.includedCount} of ${kakaoRouteUrl.totalCount} selected stops.`}</p>}
           </div>
           <CollectRouteMap stops={routeMapStops} origin={routeStartLocation} language={language} />
+        </div>}
+        {savedRoutes.length > 0 && <div className="saved-route-panel">
+          <div className="saved-route-heading"><strong>{language === "ko" ? "저장된 경로" : "Saved routes"}</strong><span>{savedRoutes.length}</span></div>
+          <div className="saved-route-list">{savedRoutes.map((route) => <div className="saved-route-item" key={route.id}>
+            <div><strong>{route.name}</strong><small>{route.ordered_company_ids.length} {language === "ko" ? "개 방문 업체" : "stops"} · {new Date(route.created_at).toLocaleDateString()}</small></div>
+            <button type="button" className="secondary-button" onClick={() => loadSavedRoute(route)}>{language === "ko" ? "불러오기" : "Load"}</button>
+            <button type="button" className="saved-route-delete" aria-label={language === "ko" ? "경로 삭제" : "Delete route"} onClick={() => deleteSavedRoute(route.id)}>×</button>
+          </div>)}</div>
         </div>}
       </section>
 
