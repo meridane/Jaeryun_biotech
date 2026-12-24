@@ -185,7 +185,7 @@ export default function Home() {
     for (let start = 0; ; start += 1000) {
       const { data, error: pageError } = await client.from("collections")
         .select("id, company_id, box_count, collected_at, notes, company:companies(name_ko,name_en), driver:profiles!collections_driver_id_fkey(display_name)")
-        .order("collected_at", { ascending: false }).range(start, start + 999);
+        .is("deleted_at", null).order("collected_at", { ascending: false }).range(start, start + 999);
       if (pageError) { historyError = pageError; break; }
       const page = (data ?? []) as unknown as Collection[];
       allHistory = allHistory.concat(page);
@@ -409,6 +409,34 @@ export default function Home() {
     else {
       setNotice(language === "ko" ? "수거 기록이 수정되었습니다. 변경 내역이 감사 로그에 저장되었습니다." : "Collection updated. The change has been recorded in the audit log.");
       setEditingCollectionId(null);
+      await loadWorkspace(supabase);
+    }
+    setSaving(false);
+  }
+
+  async function deleteCollection(item: Collection) {
+    if (!supabase || profile?.role !== "admin" || !profile.is_active) return;
+    const companyName = item.company?.name_ko || item.company?.name_en || "Company";
+    const confirmed = window.confirm(language === "ko"
+      ? `정말 이 수거 기록을 삭제하시겠습니까?\\n업체: ${companyName}\\n박스: ${item.box_count}\\n삭제된 기록은 일반 목록과 통계에서 제외됩니다.`
+      : `Delete this collection record?\\nCompany: ${companyName}\\nBoxes: ${item.box_count}\\nIt will be hidden from collection history and analytics.`);
+    if (!confirmed) return;
+    setSaving(true); setError(""); setNotice("");
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData.user) {
+      setError(language === "ko" ? "로그인 상태를 확인할 수 없습니다." : "Please sign in again.");
+      setSaving(false);
+      return;
+    }
+    const { error: deleteError } = await supabase.from("collections")
+      .update({ deleted_at: new Date().toISOString(), deleted_by: userData.user.id })
+      .eq("id", item.id)
+      .is("deleted_at", null);
+    if (deleteError) setError(deleteError.message);
+    else {
+      setSelectedDailyCollectionId(null);
+      setEditingCollectionId(null);
+      setNotice(language === "ko" ? "수거 기록이 삭제되었습니다." : "Collection deleted successfully.");
       await loadWorkspace(supabase);
     }
     setSaving(false);
@@ -697,7 +725,7 @@ export default function Home() {
                   </div>
                   <div style={{marginTop:14}}><small className="muted">{language === "ko" ? "수거 메모" : "Collection notes"}</small><p style={{margin:"5px 0 0",whiteSpace:"pre-wrap"}}>{selectedDailyCollection.notes || (language === "ko" ? "메모 없음" : "No notes added.")}</p></div>
                   <p className="small muted" style={{marginTop:14}}>ID: {selectedDailyCollection.id}</p>
-                  {profile?.role === "admin" && <button type="button" className="secondary-button" style={{marginTop:12}} onClick={() => startEditCollection(selectedDailyCollection)}><Icon name="edit" size={17}/>{language === "ko" ? "수거 기록 수정" : "Edit collection"}</button>}
+                  {profile?.role === "admin" && <div className="company-actions" style={{marginTop:12}}><button type="button" className="secondary-button" onClick={() => startEditCollection(selectedDailyCollection)} disabled={saving}><Icon name="edit" size={17}/>{language === "ko" ? "수거 기록 수정" : "Edit collection"}</button><button type="button" className="saved-route-delete" style={{minHeight:40,padding:"0 14px",borderRadius:9}} onClick={() => void deleteCollection(selectedDailyCollection)} disabled={saving}>{language === "ko" ? "수거 기록 삭제" : "Delete collection"}</button></div>}
                   {editingCollectionId === selectedDailyCollection.id && <form className="stack-form" style={{marginTop:16,paddingTop:16,borderTop:"1px solid var(--border, #e5e7eb)"}} onSubmit={updateCollection}>
                     <h3>{language === "ko" ? "수거 기록 수정" : "Correct collection record"}</h3>
                     <label>{language === "ko" ? "업체" : "Company"}<select className="search-input" value={editCollectionCompanyId} onChange={(e) => setEditCollectionCompanyId(e.target.value)} required>{companies.map((c) => <option key={c.id} value={c.id}>{c.name_ko || c.name_en || "Unnamed company"}{c.name_ko && c.name_en ? " · " + c.name_en : ""}</option>)}</select></label>
