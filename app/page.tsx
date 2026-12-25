@@ -6,7 +6,7 @@ import CollectaMap from "./collecta-map";
 import CollectRouteMap from "./collect-route-map";
 import GrapeRouteManager from "./grape-route-manager";
 
-type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; category: string; latitude: number | null; longitude: number | null; is_active: boolean; is_grape_source: boolean };
+type Company = { id: string; is_hyoksin: boolean; name_ko: string | null; name_en: string | null; address: string; phone: string | null; category: string; is_hyoksin: boolean; latitude: number | null; longitude: number | null; is_active: boolean; is_grape_source: boolean };
 type Profile = { id: string; display_name: string | null; role: "admin" | "driver"; is_active: boolean };
 type Collection = { id: string; company_id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null } | null; driver: { display_name: string | null } | null };
 type NearbyPlace = { id: string; place_name: string; category_name: string; collecta_category: string; phone: string; address_name: string; road_address_name: string; x: string; y: string; distance: string; place_url: string };
@@ -137,7 +137,7 @@ export default function Home() {
   const [loadingCompanyPhotos, setLoadingCompanyPhotos] = useState(false);
   const [uploadingCompanyPhotos, setUploadingCompanyPhotos] = useState(false);
   const [uploadingCollectionPhotos, setUploadingCollectionPhotos] = useState(false);
-  const [newCompany, setNewCompany] = useState({ name_ko: "", name_en: "", address: "", phone: "", category: "other" as CompanyCategory });
+  const [newCompany, setNewCompany] = useState({ name_ko: "", name_en: "", address: "", phone: "", category: "other" as CompanyCategory, is_hyoksin: false });
   const [companyLocation, setCompanyLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [locatingCollect, setLocatingCollect] = useState(false);
@@ -504,10 +504,11 @@ export default function Home() {
       latitude: coordinates?.latitude ?? null, longitude: coordinates?.longitude ?? null,
       phone: newCompany.phone.trim() || null,
       category: newCompany.category,
+      is_hyoksin: newCompany.is_hyoksin,
       created_by: profile.id, updated_by: profile.id
     });
     if (insertError) setError(insertError.message);
-    else { setNotice("Company added successfully · 업체가 추가되었습니다."); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other" }); setCompanyLocation(null); setShowCompanyForm(false); await loadWorkspace(supabase); }
+    else { setNotice("Company added successfully · 업체가 추가되었습니다."); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other", is_hyoksin: false }); setCompanyLocation(null); setShowCompanyForm(false); await loadWorkspace(supabase); }
     setSaving(false);
   }
 
@@ -547,7 +548,7 @@ export default function Home() {
 
   function startEditCompany(company: Company) {
     setEditingCompanyId(company.id);
-    setNewCompany({ name_ko: company.name_ko ?? "", name_en: company.name_en ?? "", address: company.address.startsWith("GPS:") ? "" : company.address, phone: company.phone ?? "", category: (company.category || "other") as CompanyCategory });
+    setNewCompany({ name_ko: company.name_ko ?? "", name_en: company.name_en ?? "", address: company.address.startsWith("GPS:") ? "" : company.address, phone: company.phone ?? "", category: (company.category || "other") as CompanyCategory, is_hyoksin: !!company.is_hyoksin });
     setCompanyLocation(company.latitude !== null && company.longitude !== null ? { latitude: company.latitude, longitude: company.longitude } : null);
     setShowCompanyForm(false);
     setError(""); setNotice("");
@@ -574,6 +575,7 @@ export default function Home() {
       longitude: coordinates?.longitude ?? null,
       phone: newCompany.phone.trim() || null,
       category: newCompany.category,
+      is_hyoksin: newCompany.is_hyoksin,
       updated_by: profile.id
     }).eq("id", editingCompanyId);
     if (updateError) setError(updateError.message);
