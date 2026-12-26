@@ -119,7 +119,22 @@ export async function GET(request: NextRequest) {
       return documents.map((place) => ({ ...place, collecta_category: keyword.label }));
     });
 
-    const batches = await Promise.all([...categoryRequests, ...keywordRequests]);
+    // Kakao may throttle large bursts. Run small batches and keep successful
+    // category/keyword results even if an individual Kakao request fails.
+    const requests = [...categoryRequests, ...keywordRequests];
+    const batches: (KakaoPlace & { collecta_category: string })[][] = [];
+    let failedRequests = 0;
+    for (let index = 0; index < requests.length; index += 4) {
+      const settled = await Promise.allSettled(requests.slice(index, index + 4));
+      for (const result of settled) {
+        if (result.status === "fulfilled") batches.push(result.value);
+        else failedRequests += 1;
+      }
+    }
+    if (batches.length === 0) {
+      return NextResponse.json({ error: "Kakao Local search is temporarily unavailable. Please try again." }, { status: 502 });
+    }
+
     const unique = new Map<string, KakaoPlace & { collecta_category: string }>();
     for (const places of batches) {
       for (const place of places) {
@@ -137,6 +152,8 @@ export async function GET(request: NextRequest) {
       radius,
       origin: { latitude: lat, longitude: lng },
       total: places.length,
+      failedRequests,
+      partial: failedRequests > 0,
       searchMode: "category-and-korean-keywords",
     });
   } catch (error) {
