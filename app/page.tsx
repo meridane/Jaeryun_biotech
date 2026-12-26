@@ -6,7 +6,7 @@ import CollectaMap from "./collecta-map";
 import CollectRouteMap from "./collect-route-map";
 import GrapeRouteManager from "./grape-route-manager";
 
-type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; category: string; is_hyoksin: boolean; latitude: number | null; longitude: number | null; is_active: boolean; is_grape_source: boolean };
+type Company = { id: string; is_hyoksin: boolean; name_ko: string | null; name_en: string | null; address: string; phone: string | null; category: string; is_hyoksin: boolean; latitude: number | null; longitude: number | null; is_active: boolean; is_grape_source: boolean };
 type Profile = { id: string; display_name: string | null; role: "admin" | "driver"; is_active: boolean };
 type Collection = { id: string; company_id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null } | null; driver: { display_name: string | null } | null };
 type NearbyPlace = { id: string; place_name: string; category_name: string; collecta_category: string; phone: string; address_name: string; road_address_name: string; x: string; y: string; distance: string; place_url: string };
@@ -579,7 +579,7 @@ export default function Home() {
       updated_by: profile.id
     }).eq("id", editingCompanyId);
     if (updateError) setError(updateError.message);
-    else { setNotice("Company updated successfully."); setEditingCompanyId(null); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other" }); setCompanyLocation(null); await loadWorkspace(supabase); }
+    else { setNotice("Company updated successfully."); setEditingCompanyId(null); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other", is_hyoksin: false }); setCompanyLocation(null); await loadWorkspace(supabase); }
     setSaving(false);
   }
 
@@ -769,7 +769,7 @@ export default function Home() {
               {filteredNearbyPlaces.length === 0 && <p className="nearby-hint">{t("No places in this category.")}</p>}
             </div>}
           </div>}
-          <button type="button" className="secondary-button" onClick={useCurrentLocation} disabled={locating}>{locating ? t("Getting location…") : "＋ " + t("Use current location / 현재 위치 추가")}</button>{companyLocation && <p className="small">GPS location saved: {companyLocation.latitude.toFixed(6)}, {companyLocation.longitude.toFixed(6)}</p>}<label>{t("Phone")}<input className="search-input" value={newCompany.phone} onChange={(e) => setNewCompany({...newCompany,phone:e.target.value})} /></label><div className="company-actions"><button className="primary-button" disabled={saving}>{saving ? t("Saving…") : editingCompanyId ? t("Update company") : t("Save company")}</button><button type="button" className="secondary-button" onClick={() => { setEditingCompanyId(null); setShowCompanyForm(false); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other" }); setCompanyLocation(null); }}>{t("Cancel")}</button></div></form>}
+          <button type="button" className="secondary-button" onClick={useCurrentLocation} disabled={locating}>{locating ? t("Getting location…") : "＋ " + t("Use current location / 현재 위치 추가")}</button>{companyLocation && <p className="small">GPS location saved: {companyLocation.latitude.toFixed(6)}, {companyLocation.longitude.toFixed(6)}</p>}<label>{t("Phone")}<input className="search-input" value={newCompany.phone} onChange={(e) => setNewCompany({...newCompany,phone:e.target.value})} /></label><div className="company-actions"><button className="primary-button" disabled={saving}>{saving ? t("Saving…") : editingCompanyId ? t("Update company") : t("Save company")}</button><button type="button" className="secondary-button" onClick={() => { setEditingCompanyId(null); setShowCompanyForm(false); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other", is_hyoksin: false }); setCompanyLocation(null); }}>{t("Cancel")}</button></div></form>}
         </section>
       </div>
 
