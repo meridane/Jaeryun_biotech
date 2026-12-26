@@ -143,7 +143,7 @@ export default function Home() {
   const [locatingCollect, setLocatingCollect] = useState(false);
   const [nearbyPlaces, setNearbyPlaces] = useState<NearbyPlace[]>([]);
   const [searchingNearby, setSearchingNearby] = useState(false);
-  const [nearbyRadius, setNearbyRadius] = useState(2000);
+  const [nearbyRadius, setNearbyRadius] = useState(200);
   const [nearbyCategoryFilter, setNearbyCategoryFilter] = useState("all");
   const [nearbySearchOrigin, setNearbySearchOrigin] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null);
   const [showCompanyForm, setShowCompanyForm] = useState(false);
@@ -757,7 +757,7 @@ export default function Home() {
             <button type="button" className="nearby-search-button" onClick={findNearbyPlaces} disabled={searchingNearby}>
               <Icon name="pin" size={19} />{t(searchingNearby ? "Searching within 200 m…" : "Find nearby businesses · 주변 업체 찾기")}
             </button>
-            <div className="nearby-radius-control"><div className="nearby-radius-label"><label htmlFor="nearby-radius">{t("Search radius")}</label><strong>{nearbyRadius} m</strong></div><input id="nearby-radius" type="range" min="0" max="10000" step="100" value={nearbyRadius} onChange={(e) => setNearbyRadius(Number(e.target.value))} disabled={searchingNearby} /><div className="nearby-radius-scale"><span>0 m</span><span>5 km</span><span>10 km</span></div></div>
+            <div className="nearby-radius-control"><div className="nearby-radius-label"><label htmlFor="nearby-radius">{t("Search radius")}</label><strong>{nearbyRadius} m</strong></div><input id="nearby-radius" type="range" min="0" max="200" step="10" value={nearbyRadius} onChange={(e) => setNearbyRadius(Number(e.target.value))} disabled={searchingNearby} /><div className="nearby-radius-scale"><span>0 m</span><span>100 m</span><span>200 m</span></div></div>
             <p className="nearby-hint">{t("Hospitals · Schools · Restaurants · Public offices · Cafes · Bakeries")}{language === "ko" ? " · 회사 · 공장 · 산업단지 · 물류센터" : " · Companies · Factories · Industrial sites · Logistics"}</p>
             {nearbySearchOrigin && <p className="nearby-origin">GPS used: {nearbySearchOrigin.latitude.toFixed(6)}, {nearbySearchOrigin.longitude.toFixed(6)} · accuracy ±{Math.round(nearbySearchOrigin.accuracy)} m</p>}
             {nearbyPlaces.length > 0 && <div className="nearby-results"><div className="nearby-results-heading">{t("Nearby places ")}<span>{filteredNearbyPlaces.length} found</span></div>
