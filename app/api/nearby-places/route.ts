@@ -89,7 +89,7 @@ export async function GET(request: NextRequest) {
   const lat = Number(request.nextUrl.searchParams.get("lat"));
   const lng = Number(request.nextUrl.searchParams.get("lng"));
   const requestedRadius = Number(request.nextUrl.searchParams.get("radius") ?? "200");
-  const radius = Number.isInteger(requestedRadius) ? Math.min(1000, Math.max(0, requestedRadius)) : 200;
+  const radius = Number.isInteger(requestedRadius) ? Math.min(10000, Math.max(0, requestedRadius)) : 200;
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
     return NextResponse.json({ error: "Valid GPS coordinates are required." }, { status: 400 });
   }
