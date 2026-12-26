@@ -6,7 +6,7 @@ import CollectaMap from "./collecta-map";
 import CollectRouteMap from "./collect-route-map";
 import GrapeRouteManager from "./grape-route-manager";
 
-type Company = { id: string; is_hyoksin: boolean; name_ko: string | null; name_en: string | null; address: string; phone: string | null; category: string; is_hyoksin: boolean; latitude: number | null; longitude: number | null; is_active: boolean; is_grape_source: boolean };
+type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; category: string; is_hyoksin: boolean; latitude: number | null; longitude: number | null; is_active: boolean; is_grape_source: boolean };
 type Profile = { id: string; display_name: string | null; role: "admin" | "driver"; is_active: boolean };
 type Collection = { id: string; company_id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null } | null; driver: { display_name: string | null } | null };
 type NearbyPlace = { id: string; place_name: string; category_name: string; collecta_category: string; phone: string; address_name: string; road_address_name: string; x: string; y: string; distance: string; place_url: string };
