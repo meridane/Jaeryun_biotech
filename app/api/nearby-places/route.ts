@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const categoryRequests = CATEGORY_GROUPS.map(async (category) => {
+    const categoryRequests = CATEGORY_GROUPS.map((category) => async () => {
       const url = new URL("https://dapi.kakao.com/v2/local/search/category.json");
       url.searchParams.set("category_group_code", category.code);
       url.searchParams.set("x", String(lng));
@@ -107,7 +107,7 @@ export async function GET(request: NextRequest) {
       return documents.map((place) => ({ ...place, collecta_category: category.label }));
     });
 
-    const keywordRequests = KEYWORD_SEARCHES.map(async (keyword) => {
+    const keywordRequests = KEYWORD_SEARCHES.map((keyword) => async () => {
       const url = new URL("https://dapi.kakao.com/v2/local/search/keyword.json");
       url.searchParams.set("query", keyword.query);
       url.searchParams.set("x", String(lng));
@@ -125,7 +125,7 @@ export async function GET(request: NextRequest) {
     const batches: (KakaoPlace & { collecta_category: string })[][] = [];
     let failedRequests = 0;
     for (let index = 0; index < requests.length; index += 4) {
-      const settled = await Promise.allSettled(requests.slice(index, index + 4));
+      const settled = await Promise.allSettled(requests.slice(index, index + 4).map((run) => run()));
       for (const result of settled) {
         if (result.status === "fulfilled") batches.push(result.value);
         else failedRequests += 1;
