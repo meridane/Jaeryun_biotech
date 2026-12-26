@@ -458,3 +458,8 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
   font-weight: 800;
   letter-spacing: .04em;
 }
+
+.nearby-result-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:12px;border-bottom:1px solid #edf2ee;background:#fff}
+.nearby-result-filters .nearby-filter-label{display:flex;flex-direction:column;gap:6px;min-width:0;margin:0;font-size:10px;font-weight:700;color:#66736c}
+.nearby-result-filters .category-filter{height:42px;min-width:0;font-size:12px}
+@media(max-width:420px){.nearby-result-filters{grid-template-columns:1fr}}
