@@ -630,6 +630,7 @@ export default function Home() {
       address: place.road_address_name || place.address_name,
       phone: place.phone || "",
       category: nearbyCategoryKey(place) === "other" ? "other" : nearbyCategoryKey(place) as CompanyCategory,
+      is_hyoksin: false,
     });
     setCompanyLocation({ latitude: Number(place.y), longitude: Number(place.x) });
     setNearbyPlaces([]);
