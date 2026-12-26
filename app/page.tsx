@@ -6,7 +6,7 @@ import CollectaMap from "./collecta-map";
 import CollectRouteMap from "./collect-route-map";
 import GrapeRouteManager from "./grape-route-manager";
 
-type Company = { id: string; is_hyoksin: boolean; name_ko: string | null; name_en: string | null; address: string; phone: string | null; category: string; is_hyoksin: boolean; latitude: number | null; longitude: number | null; is_active: boolean; is_grape_source: boolean };
+type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; category: string; is_hyoksin: boolean; latitude: number | null; longitude: number | null; is_active: boolean; is_grape_source: boolean };
 type Profile = { id: string; display_name: string | null; role: "admin" | "driver"; is_active: boolean };
 type Collection = { id: string; company_id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null } | null; driver: { display_name: string | null } | null };
 type NearbyPlace = { id: string; place_name: string; category_name: string; collecta_category: string; phone: string; address_name: string; road_address_name: string; x: string; y: string; distance: string; place_url: string };
@@ -50,7 +50,7 @@ function nearbyCategoryKey(place: NearbyPlace): "hospital" | "school" | "restaur
   if (/어린이집|유치원|childcare|kindergarten/.test(text)) return "childcare";
   if (/학교|초등|중학교|고등학교|대학교|school|university/.test(text)) return "school";
   if (/학원|academy|교육원/.test(text)) return "academy";
-  if (/관공서|주민센터|시청|구청|행정복지|공공기관|government|public institution/.test(text)) return "government";
+  if (/관공서|주민센터|시청|구청|행정복지|공공기관|정부기관|공사|공단|본사|government|public institution|public corporation|head office/.test(text)) return "government";
   if (/빵집|베이커리|bakery/.test(text)) return "bakery";
   if (/카페|커피|cafe|coffee/.test(text)) return "cafe";
   if (/음식점|식당|restaurant|음식/.test(text)) return "restaurant";
@@ -77,7 +77,7 @@ function companyCategoryIcon(category: string): "hospital" | "school" | "restaur
 type AppLanguage = "en" | "ko";
 const UI_TEXT: Record<string, string> = {
 "FOOD COLLECTION OPERATIONS":"식품 폐기물 수거 관리","Configuration required":"설정 필요","Connect the Supabase environment variables in Vercel to activate the application.":"앱을 활성화하려면 Vercel에서 Supabase 환경 변수를 설정하세요.","Loading COLLECTA…":"COLLECTA 로딩 중…","FOOD COLLECTION MANAGEMENT":"식품 수거 관리","One shared workspace for your collection team.":"수거팀을 위한 통합 작업 공간입니다.","Continue with Google":"Google로 계속하기","Secure sign-in · 한국어 / English":"안전한 로그인","COLLECTION WORKSPACE":"수거 작업 공간","Company list":"업체 목록","공통 거래처 목록 · Shared company directory":"공동 거래처 목록","Account inactive":"비활성 계정","Please contact the COLLECTA administrator to activate your account.":"COLLECTA 관리자에게 문의하여 계정을 활성화하세요.","Active companies · 활성 업체":"활성 업체","Recent collections · 최근 수거":"최근 수거",
- "Filter nearby places":"주변 업체 필터","All nearby categories":"전체 업종","Other places":"기타 장소","No places in this category.":"이 업종에 해당하는 장소가 없습니다.","Company / 회사":"회사 / 기업","Factory / 공장":"공장 / 산업체","Industrial complex / 산업단지":"산업단지","Manufacturer / 제조업체":"제조업체","Logistics / 물류센터":"물류센터","Warehouse / 창고":"창고","Office / 사무실":"사무실","Workplace / 사업장":"사업장",
+ "Filter nearby places":"주변 업체 필터","Search nearby results":"주변 장소 검색","Search by name or address…":"업체명 또는 주소 검색…","Filter by type":"유형별 필터","All nearby categories":"전체 업종","Other places":"기타 장소","No places in this category.":"이 업종에 해당하는 장소가 없습니다.","Company / 회사":"회사 / 기업","Factory / 공장":"공장 / 산업체","Industrial complex / 산업단지":"산업단지","Manufacturer / 제조업체":"제조업체","Logistics / 물류센터":"물류센터","Warehouse / 창고":"창고","Office / 사무실":"사무실","Workplace / 사업장":"사업장",
 "Record a collection":"수거 등록","수거 등록 · Save a new collection":"수거 등록","Finding nearest company…":"가장 가까운 업체 찾는 중…","Add collect by localisation":"현재 위치로 수거 등록","현재 위치로 가장 가까운 업체 자동 선택":"현재 위치에서 가장 가까운 업체를 자동으로 선택합니다.","Company / 업체":"업체","Select a company":"업체 선택","Unnamed company":"이름 없는 업체","Number of boxes":"박스 수량","수거 박스 수":"수거 박스 수","Collection note / 수거 메모":"수거 메모","Add details about this collection…":"수거 관련 내용을 입력하세요…","Collection photos / 수거 사진":"수거 사진","Take a collection photo":"수거 사진 촬영","Saving…":"저장 중…","Save collection · 수거 저장":"수거 저장","No active companies are registered yet.":"등록된 활성 업체가 없습니다.",
 "Companies":"업체","Search the shared company directory.":"공동 업체 목록을 검색하세요.","Search / 업체 검색…":"검색 / 업체명 검색…","Filter by category / 업종 필터":"업종별 필터","All categories · 전체 업종":"전체 업종","Hospital / Clinic":"병원 / 의원","School":"학교","Restaurant":"음식점","Public office":"관공서","Cafe":"카페","Bakery":"빵집","Childcare":"어린이집","Academy":"학원","Factory / Industry":"공장 / 산업체","Company / Office":"회사 / 사무실","Other":"기타","No companies found":"검색 결과가 없습니다.","Add companies from the administrator account.":"관리자 계정에서 업체를 추가하세요.","Add company · 업체 추가":"업체 추가","Close":"닫기","Korean name (optional)":"업체명 (한국어, 선택)","English name":"업체명 (영어)","Address":"주소","Enter address or use GPS location":"주소를 입력하거나 GPS 위치를 사용하세요.","Category / 업종":"업종","Find nearby businesses · 주변 업체 찾기":"주변 업체 찾기","Searching within 200 m…":"200m 이내 검색 중…","Search radius":"검색 반경","Nearby places":"주변 장소","GPS used:":"사용한 GPS 위치:","found":"곳 찾음","Use current location / 현재 위치 추가":"현재 위치 사용","Getting location…":"위치 확인 중…","GPS location saved:":"저장된 GPS 위치:","Phone":"전화번호","Update company":"업체 수정","Save company":"업체 저장","Cancel":"취소",
 "PERFORMANCE OVERVIEW":"실적 개요","Collection analytics":"수거 분석","Team activity, collected boxes and company performance.":"팀 활동, 수거 박스 및 업체별 실적","All time":"전체 기간","Total collections":"총 수거 횟수","Total boxes collected":"총 수거 박스","Companies served":"수거 업체 수","Average boxes / collection":"회당 평균 박스","Daily collection trend":"일별 수거 추이","Boxes collected over the last 7 days":"최근 7일간 수거 박스"," boxes":"박스","Top companies":"상위 업체","Ranked by collected boxes":"수거 박스 수 기준 순위","No company data for this period.":"선택한 기간의 업체 데이터가 없습니다.","Collection history":"수거 내역","No collections recorded yet":"아직 수거 내역이 없습니다.","Saved collections will appear here.":"저장된 수거 내역이 여기에 표시됩니다.","Driver":"운전자","Showing latest 100 records. Analytics include all loaded records.":"최근 100건을 표시합니다. 분석에는 전체 기록이 포함됩니다.",
@@ -90,6 +90,9 @@ const UI_EN: Record<string, string> = {
   "Company / 업체":"Company",
   "Collection note / 수거 메모":"Collection note",
   "Save collection · 수거 저장":"Save collection",
+  "Search nearby results":"Search nearby results",
+  "Search by name or address…":"Search by name or address…",
+  "Filter by type":"Filter by type",
   "Search / 업체 검색…":"Search companies…",
   "Filter by category / 업종 필터":"Filter by category",
   "All categories · 전체 업종":"All categories",
@@ -145,6 +148,7 @@ export default function Home() {
   const [searchingNearby, setSearchingNearby] = useState(false);
   const [nearbyRadius, setNearbyRadius] = useState(200);
   const [nearbyCategoryFilter, setNearbyCategoryFilter] = useState("all");
+  const [nearbySearchText, setNearbySearchText] = useState("");
   const [nearbySearchOrigin, setNearbySearchOrigin] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null);
   const [showCompanyForm, setShowCompanyForm] = useState(false);
   const [editingCompanyId, setEditingCompanyId] = useState<string | null>(null);
@@ -579,7 +583,7 @@ export default function Home() {
       updated_by: profile.id
     }).eq("id", editingCompanyId);
     if (updateError) setError(updateError.message);
-    else { setNotice("Company updated successfully."); setEditingCompanyId(null); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other" }); setCompanyLocation(null); await loadWorkspace(supabase); }
+    else { setNotice("Company updated successfully."); setEditingCompanyId(null); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other", is_hyoksin: false }); setCompanyLocation(null); await loadWorkspace(supabase); }
     setSaving(false);
   }
 
@@ -630,6 +634,7 @@ export default function Home() {
       address: place.road_address_name || place.address_name,
       phone: place.phone || "",
       category: nearbyCategoryKey(place) === "other" ? "other" : nearbyCategoryKey(place) as CompanyCategory,
+      is_hyoksin: false,
     });
     setCompanyLocation({ latitude: Number(place.y), longitude: Number(place.x) });
     setNearbyPlaces([]);
@@ -644,7 +649,12 @@ export default function Home() {
   });
   const selected = companies.find((company) => company.id === selectedCompany);
   const historyCutoff = historyPeriod === "all" ? null : Date.now() - Number(historyPeriod) * 24 * 60 * 60 * 1000;
-  const filteredNearbyPlaces = nearbyPlaces.filter((place) => nearbyCategoryFilter === "all" || nearbyCategoryKey(place) === nearbyCategoryFilter);
+  const filteredNearbyPlaces = nearbyPlaces.filter((place) => {
+    const matchesType = nearbyCategoryFilter === "all" || nearbyCategoryKey(place) === nearbyCategoryFilter;
+    const search = nearbySearchText.trim().toLocaleLowerCase();
+    const matchesSearch = !search || [place.place_name, place.category_name, place.collecta_category, place.road_address_name, place.address_name].some((value) => (value || "").toLocaleLowerCase().includes(search));
+    return matchesType && matchesSearch;
+  });
   const periodHistory = history.filter((item) => !historyCutoff || new Date(item.collected_at).getTime() >= historyCutoff);
   const totalBoxes = periodHistory.reduce((sum, item) => sum + Number(item.box_count || 0), 0);
   const activeCollectionDays = new Set(periodHistory.map((item) => new Date(item.collected_at).toLocaleDateString("en-CA"))).size;
@@ -756,11 +766,11 @@ export default function Home() {
             <button type="button" className="nearby-search-button" onClick={findNearbyPlaces} disabled={searchingNearby}>
               <Icon name="pin" size={19} />{t(searchingNearby ? "Searching within 200 m…" : "Find nearby businesses · 주변 업체 찾기")}
             </button>
-            <div className="nearby-radius-control"><div className="nearby-radius-label"><label htmlFor="nearby-radius">{t("Search radius")}</label><strong>{nearbyRadius} m</strong></div><input id="nearby-radius" type="range" min="0" max="1000" step="10" value={nearbyRadius} onChange={(e) => setNearbyRadius(Number(e.target.value))} disabled={searchingNearby} /><div className="nearby-radius-scale"><span>0 m</span><span>500 m</span><span>1,000 m</span></div></div>
+            <div className="nearby-radius-control"><div className="nearby-radius-label"><label htmlFor="nearby-radius">{t("Search radius")}</label><strong>{nearbyRadius >= 1000 ? `${(nearbyRadius / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })} km` : `${nearbyRadius} m`}</strong></div><input id="nearby-radius" type="range" min="0" max="10000" step="100" value={nearbyRadius} onChange={(e) => setNearbyRadius(Number(e.target.value))} disabled={searchingNearby} /><div className="nearby-radius-scale"><span>0 m</span><span>5 km</span><span>10 km</span></div></div>
             <p className="nearby-hint">{t("Hospitals · Schools · Restaurants · Public offices · Cafes · Bakeries")}{language === "ko" ? " · 회사 · 공장 · 산업단지 · 물류센터" : " · Companies · Factories · Industrial sites · Logistics"}</p>
             {nearbySearchOrigin && <p className="nearby-origin">GPS used: {nearbySearchOrigin.latitude.toFixed(6)}, {nearbySearchOrigin.longitude.toFixed(6)} · accuracy ±{Math.round(nearbySearchOrigin.accuracy)} m</p>}
             {nearbyPlaces.length > 0 && <div className="nearby-results"><div className="nearby-results-heading">{t("Nearby places ")}<span>{filteredNearbyPlaces.length} found</span></div>
-              <label className="nearby-filter-label">{t("Filter nearby places")}<select className="search-input category-filter" value={nearbyCategoryFilter} onChange={(e) => setNearbyCategoryFilter(e.target.value)}><option value="all">{t("All nearby categories")}</option>{(["hospital","school","academy","restaurant","government","cafe","bakery","childcare","factory","office","other"] as const).map((category) => <option key={category} value={category}>{category === "other" ? t("Other places") : companyCategoryLabel(category, language)}</option>)}</select></label>
+              <div className="nearby-result-filters"><label className="nearby-filter-label">{t("Search nearby results")}<input className="search-input category-filter" type="search" value={nearbySearchText} onChange={(e) => setNearbySearchText(e.target.value)} placeholder={t("Search by name or address…")} /></label><label className="nearby-filter-label">{t("Filter by type")}<select className="search-input category-filter" value={nearbyCategoryFilter} onChange={(e) => setNearbyCategoryFilter(e.target.value)}><option value="all">{t("All nearby categories")}</option>{(["hospital","school","academy","restaurant","government","cafe","bakery","childcare","factory","office","other"] as const).map((category) => <option key={category} value={category}>{category === "other" ? t("Other places") : companyCategoryLabel(category, language)}</option>)}</select></label></div>
               {filteredNearbyPlaces.map((place) => <button type="button" className="nearby-place" key={place.id} onClick={() => selectNearbyPlace(place)}>
                 <span className={`nearby-place-icon nearby-icon-${nearbyIcon(place)}`}><Icon name={nearbyIcon(place)} size={19} /></span>
                 <span className="nearby-place-info"><strong>{place.place_name}</strong><small>{place.collecta_category} · {place.road_address_name || place.address_name}</small></span>
@@ -769,7 +779,7 @@ export default function Home() {
               {filteredNearbyPlaces.length === 0 && <p className="nearby-hint">{t("No places in this category.")}</p>}
             </div>}
           </div>}
-          <button type="button" className="secondary-button" onClick={useCurrentLocation} disabled={locating}>{locating ? t("Getting location…") : "＋ " + t("Use current location / 현재 위치 추가")}</button>{companyLocation && <p className="small">GPS location saved: {companyLocation.latitude.toFixed(6)}, {companyLocation.longitude.toFixed(6)}</p>}<label>{t("Phone")}<input className="search-input" value={newCompany.phone} onChange={(e) => setNewCompany({...newCompany,phone:e.target.value})} /></label><div className="company-actions"><button className="primary-button" disabled={saving}>{saving ? t("Saving…") : editingCompanyId ? t("Update company") : t("Save company")}</button><button type="button" className="secondary-button" onClick={() => { setEditingCompanyId(null); setShowCompanyForm(false); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other" }); setCompanyLocation(null); }}>{t("Cancel")}</button></div></form>}
+          <button type="button" className="secondary-button" onClick={useCurrentLocation} disabled={locating}>{locating ? t("Getting location…") : "＋ " + t("Use current location / 현재 위치 추가")}</button>{companyLocation && <p className="small">GPS location saved: {companyLocation.latitude.toFixed(6)}, {companyLocation.longitude.toFixed(6)}</p>}<label>{t("Phone")}<input className="search-input" value={newCompany.phone} onChange={(e) => setNewCompany({...newCompany,phone:e.target.value})} /></label><div className="company-actions"><button className="primary-button" disabled={saving}>{saving ? t("Saving…") : editingCompanyId ? t("Update company") : t("Save company")}</button><button type="button" className="secondary-button" onClick={() => { setEditingCompanyId(null); setShowCompanyForm(false); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other", is_hyoksin: false }); setCompanyLocation(null); }}>{t("Cancel")}</button></div></form>}
         </section>
       </div>
 
