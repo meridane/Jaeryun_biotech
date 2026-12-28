@@ -121,7 +121,9 @@ function getSupabase(): SupabaseClient | null {
   return supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
 }
 
-export default function Home() {
+type WorkspaceTab = "collect" | "companies" | "history" | "map" | "route" | "grape";
+
+export default function Home({ initialTab = "history" }: { initialTab?: WorkspaceTab }) {
   const supabase = useMemo(() => getSupabase(), []);
   const [language, setLanguage] = useState<AppLanguage>("en");
   useEffect(() => { const detected: AppLanguage = navigator.language.toLowerCase().startsWith("ko") ? "ko" : "en"; setLanguage(detected); document.documentElement.lang = detected; }, []);
@@ -162,7 +164,7 @@ export default function Home() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [activeTab, setActiveTab] = useState<"collect" | "companies" | "history" | "map" | "route" | "grape">("history");
+  const [activeTab] = useState<WorkspaceTab>(initialTab);
   const [collectionDay, setCollectionDay] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
@@ -904,12 +906,12 @@ export default function Home() {
       <footer>COLLECTA · Food collection operations · v0.2.0</footer>
     </section>
     <nav className="mobile-bottom-nav" aria-label="Main navigation">
-      <button className={activeTab === "history" ? "active" : ""} onClick={() => setActiveTab("history")}><Icon name="history" size={21} /><span>{t("Dashboard")}</span></button>
-      <button className={activeTab === "collect" ? "active" : ""} onClick={() => setActiveTab("collect")}><Icon name="truck" size={21} /><span>{t("Collect")}</span></button>
-      <button className={activeTab === "companies" ? "active" : ""} onClick={() => setActiveTab("companies")}><Icon name="building" size={21} /><span>{t("Companies")}</span></button>
-      <button className={activeTab === "map" ? "active" : ""} onClick={() => setActiveTab("map")}><Icon name="map" size={21} /><span>{language === "ko" ? "지도" : "Map"}</span></button>
-      <button className={activeTab === "route" ? "active" : ""} onClick={() => setActiveTab("route")}><Icon name="locate" size={21} /><span>{language === "ko" ? "경로" : "Route"}</span></button>
-      <button className={activeTab === "grape" ? "active" : ""} onClick={() => setActiveTab("grape")}><span aria-hidden="true">🍇</span><span>{language === "ko" ? "포도 수거" : "Grape"}</span></button>
+      <a className={activeTab === "history" ? "active" : ""} href="/dashboard"><Icon name="history" size={21} /><span>{t("Dashboard")}</span></a>
+      <a className={activeTab === "collect" ? "active" : ""} href="/collect"><Icon name="truck" size={21} /><span>{t("Collect")}</span></a>
+      <a className={activeTab === "companies" ? "active" : ""} href="/companies"><Icon name="building" size={21} /><span>{t("Companies")}</span></a>
+      <a className={activeTab === "map" ? "active" : ""} href="/map"><Icon name="map" size={21} /><span>{language === "ko" ? "지도" : "Map"}</span></a>
+      <a className={activeTab === "route" ? "active" : ""} href="/route"><Icon name="locate" size={21} /><span>{language === "ko" ? "경로" : "Route"}</span></a>
+      <a className={activeTab === "grape" ? "active" : ""} href="/grape"><span aria-hidden="true">🍇</span><span>{language === "ko" ? "포도 수거" : "Grape"}</span></a>
     </nav>
   </main>;
 }
