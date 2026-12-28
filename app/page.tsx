@@ -192,7 +192,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
     setUserEmail(userData.user.email ?? null);
     const [{ data: profileData, error: profileError }, { data: companyData, error: companyError }] = await Promise.all([
       client.from("profiles").select("id, display_name, role, is_active").eq("id", userData.user.id).maybeSingle(),
-      client.from("companies").select("id, name_ko, name_en, address, phone, category, latitude, longitude, is_active, is_grape_source").eq("is_active", true).order("name_ko")
+      client.from("companies").select("id, name_ko, name_en, address, phone, category, is_hyoksin, latitude, longitude, is_active, is_grape_source").eq("is_active", true).order("name_ko")
     ]);
     let allHistory: Collection[] = [];
     let historyError: { message: string } | null = null;
