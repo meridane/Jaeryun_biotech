@@ -458,3 +458,5 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
   font-weight: 800;
   letter-spacing: .04em;
 }
+
+.company-name-search-block{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fbfcfb;display:flex;flex-direction:column;gap:8px}.company-name-search-block>label{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:700;color:#53625b}.company-name-search-block .secondary-button{margin-top:0}.company-name-search-block .nearby-results{margin-top:4px}
