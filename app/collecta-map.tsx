@@ -45,6 +45,7 @@ export default function CollectaMap({ companies, history, language, active }: { 
   const userIdRef = useRef<string | null>(null);
   const supabaseRef = useRef<SupabaseClient | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [fullScreen, setFullScreen] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [gpsMessage, setGpsMessage] = useState("");
   const [lastGpsUpdate, setLastGpsUpdate] = useState<string | null>(null);
@@ -304,8 +305,19 @@ export default function CollectaMap({ companies, history, language, active }: { 
     return () => window.removeEventListener("pagehide", onPageHide);
   }, []);
 
+  useEffect(() => {
+    if (!fullScreen) return;
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setFullScreen(false); };
+    window.addEventListener("keydown", onKeyDown);
+    const timer = window.setTimeout(() => mapRef.current?.relayout(), 150);
+    return () => { window.removeEventListener("keydown", onKeyDown); window.clearTimeout(timer); };
+  }, [fullScreen]);
+
   const locatedCount = companies.filter((c) => c.latitude !== null && c.longitude !== null).length;
-  return <div className="collecta-map-shell">
+  return <div className={`collecta-map-shell${fullScreen ? " is-fullscreen" : ""}`}>
+    <button type="button" className="collecta-map-fullscreen-button" onClick={() => setFullScreen((value) => !value)} aria-label={fullScreen ? t("Exit full screen", "전체 화면 종료") : t("View full screen", "전체 화면으로 보기")} title={fullScreen ? t("Exit full screen", "전체 화면 종료") : t("View full screen", "전체 화면으로 보기")}>
+      <span aria-hidden="true">{fullScreen ? "⤢" : "⛶"}</span>{fullScreen ? t("Exit full screen", "전체 화면 종료") : t("Full screen", "전체 화면")}
+    </button>
     <div className="collecta-map-summary">{t("Companies on map", "지도에 표시된 업체")} <strong>{locatedCount}</strong><span>{t("Tap a flag to see its latest collection.", "깃발을 누르면 마지막 수거 정보를 볼 수 있습니다.")}</span></div>
     <div className="collecta-live-gps-panel">
       <div className="collecta-live-gps-copy">
