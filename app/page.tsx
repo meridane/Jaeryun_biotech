@@ -12,6 +12,7 @@ type Profile = { id: string; display_name: string | null; role: "admin" | "drive
 type Collection = { id: string; company_id: string; box_count: number; weight_kg: number | null; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null; billing_type: BillingType | null } | null; driver: { display_name: string | null } | null };
 type NearbyPlace = { id: string; place_name: string; category_name: string; collecta_category: string; phone: string; address_name: string; road_address_name: string; x: string; y: string; distance: string; place_url: string };
 type SavedRoute = { id: string; name: string; company_ids: string[]; ordered_company_ids: string[]; start_location: { latitude: number; longitude: number } | null; created_at: string };
+type CollectionSession = { id: string; driver_id: string; started_at: string; ended_at: string | null; initial_empty_boxes: number };
 
 function Icon({ name, size = 20 }: { name: "home" | "truck" | "building" | "history" | "plus" | "map" | "edit" | "logout" | "check" | "search" | "pin" | "boxes" | "hospital" | "school" | "restaurant" | "government" | "cafe" | "bakery" | "childcare" | "academy" | "locate" | "minus" | "camera" | "image"; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
@@ -134,6 +135,10 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
   const [profile, setProfile] = useState<Profile | null>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [history, setHistory] = useState<Collection[]>([]);
+  const [activeSession, setActiveSession] = useState<CollectionSession | null>(null);
+  const [showSessionChoice, setShowSessionChoice] = useState(true);
+  const [sessionEmptyBoxes, setSessionEmptyBoxes] = useState("0");
+  const [startingSession, setStartingSession] = useState(false);
   const [historyPeriod, setHistoryPeriod] = useState<"7" | "30" | "90" | "all">("30");
   const [query, setQuery] = useState("");
   const [companyCategoryFilter, setCompanyCategoryFilter] = useState("all");
@@ -197,9 +202,10 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
       setUserEmail(null); setProfile(null); setCompanies([]); setHistory([]); setSavedRoutes([]); setLoading(false); return;
     }
     setUserEmail(userData.user.email ?? null);
-    const [{ data: profileData, error: profileError }, { data: companyData, error: companyError }] = await Promise.all([
+    const [{ data: profileData, error: profileError }, { data: companyData, error: companyError }, { data: sessionData, error: sessionError }] = await Promise.all([
       client.from("profiles").select("id, display_name, role, is_active").eq("id", userData.user.id).maybeSingle(),
-      client.from("companies").select("id, name_ko, name_en, address, phone, category, is_hyoksin, billing_type, latitude, longitude, is_active, is_grape_source").eq("is_active", true).order("name_ko")
+      client.from("companies").select("id, name_ko, name_en, address, phone, category, is_hyoksin, billing_type, latitude, longitude, is_active, is_grape_source").eq("is_active", true).order("name_ko"),
+      client.from("collection_sessions").select("id,driver_id,started_at,ended_at,initial_empty_boxes").eq("driver_id", userData.user.id).is("ended_at", null).maybeSingle()
     ]);
     let allHistory: Collection[] = [];
     let historyError: { message: string } | null = null;
@@ -215,6 +221,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
     const { data: savedRouteData, error: savedRouteError } = await client.from("saved_routes").select("id,name,company_ids,ordered_company_ids,start_location,created_at").order("created_at", { ascending: false });
     if (!savedRouteError) setSavedRoutes((savedRouteData ?? []) as SavedRoute[]);
     if (profileError) setError(profileError.message); else setProfile(profileData as Profile | null);
+    if (sessionError) setError(sessionError.message); else setActiveSession(sessionData as CollectionSession | null);
     if (companyError) setError(companyError.message); else {
       const rows = (companyData ?? []) as Company[];
       setCompanies(rows);
@@ -234,6 +241,25 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
     });
     return () => listener.subscription.unsubscribe();
   }, [supabase, loadWorkspace]);
+
+  async function startCollectionSession() {
+    if (!supabase || !profile || !profile.is_active || (profile.role !== "driver" && profile.role !== "admin")) return;
+    const count = Number(sessionEmptyBoxes);
+    if (!Number.isInteger(count) || count < 0) { setError(language === "ko" ? "올바른 빈 박스 수량을 입력하세요." : "Enter a valid number of empty boxes."); return; }
+    setStartingSession(true); setError("");
+    const { data, error: sessionError } = await supabase.from("collection_sessions").insert({ driver_id: profile.id, initial_empty_boxes: count }).select("id,driver_id,started_at,ended_at,initial_empty_boxes").single();
+    if (sessionError) setError(sessionError.message);
+    else { setActiveSession(data as CollectionSession); setShowSessionChoice(false); setNotice(language === "ko" ? "수거 세션이 시작되었습니다." : "Collection session started."); }
+    setStartingSession(false);
+  }
+  async function endCollectionSession() {
+    if (!supabase || !activeSession) return;
+    const confirmed = window.confirm(language === "ko" ? "오늘 수거 세션을 종료하시겠습니까?" : "End the current collection session?");
+    if (!confirmed) return;
+    const { error: sessionError } = await supabase.from("collection_sessions").update({ ended_at: new Date().toISOString() }).eq("id", activeSession.id);
+    if (sessionError) setError(sessionError.message);
+    else { setActiveSession(null); setShowSessionChoice(true); setNotice(language === "ko" ? "수거 세션이 종료되었습니다." : "Collection session ended."); }
+  }
 
   async function signIn() {
     if (!supabase) return;
@@ -767,6 +793,22 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
       {profile?.is_active === false && <div className="notice warning"><strong>{t("Account inactive")}</strong><span>{t("Please contact the COLLECTA administrator to activate your account.")}</span></div>}
       {error && <div className="notice warning">{error}</div>}{notice && <div className="notice"><strong>{notice}</strong></div>}
       <div className="stats-grid"><article className="stat-card"><span>{t("Active companies · 활성 업체")}</span><strong>{companies.length}</strong></article><article className="stat-card"><span>{t("Recent collections · 최근 수거")}</span><strong>{history.length}</strong></article></div>
+      {activeSession && (() => {
+        const sessionCollections = history.filter((item) => new Date(item.collected_at).getTime() >= new Date(activeSession.started_at).getTime());
+        const sessionBoxes = sessionCollections.reduce((sum, item) => sum + Number(item.box_count || 0), 0);
+        return <section className="live-session-dashboard">
+          <div className="live-session-heading"><div><p className="eyebrow">LIVE COLLECTION SESSION</p><h2>{language === "ko" ? "오늘의 수거 현황" : "Today's collection"}</h2><p>{language === "ko" ? "세션 시작" : "Session started"} · {new Date(activeSession.started_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</p></div><span className="session-live-pill"><i/> LIVE</span></div>
+          <div className="session-kpis">
+            <article className="session-kpi session-kpi-active"><span>{language === "ko" ? "수거 진행" : "Collections made"}</span><strong>{sessionCollections.length}</strong><small>{language === "ko" ? "방문 기록" : "company visits"}</small></article>
+            <article className="session-kpi session-kpi-collected"><span>{language === "ko" ? "수거 박스" : "BOX collected"}</span><strong>{sessionBoxes.toLocaleString()}</strong><small>{language === "ko" ? "총 수거 수량" : "total collected"}</small></article>
+            <article className="session-kpi session-kpi-empty"><span>{language === "ko" ? "빈 박스 출발 수량" : "Empty BOX at start"}</span><strong>{activeSession.initial_empty_boxes.toLocaleString()}</strong><small>{language === "ko" ? "차량 적재 수량" : "loaded in vehicle"}</small></article>
+          </div>
+          <div className="session-timeline-panel"><div className="session-timeline-title"><div><h3>{language === "ko" ? "오늘의 활동" : "Collection timeline"}</h3><p>{language === "ko" ? "시간순으로 표시" : "Visits in chronological order"}</p></div><span>{sessionCollections.length} {language === "ko" ? "건" : "visits"}</span></div>
+            {sessionCollections.length ? <div className="session-timeline">{[...sessionCollections].sort((a,b)=>new Date(a.collected_at).getTime()-new Date(b.collected_at).getTime()).map((item)=><div className="session-timeline-item" key={item.id}><time>{new Date(item.collected_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</time><span className="session-timeline-dot"/><div className="session-timeline-copy"><strong>{item.company?.name_ko || item.company?.name_en || "Company"}</strong><small>{item.box_count} BOX {language === "ko" ? "수거" : "collected"}</small></div><b>{item.box_count} <small>BOX</small></b></div>)}</div> : <div className="session-timeline-empty"><span>01</span><div><strong>{language === "ko" ? "첫 수거를 기다리는 중" : "Ready for your first collection"}</strong><p>{language === "ko" ? "수거를 저장하면 여기에 시간순으로 표시됩니다." : "Saved collections will appear here automatically."}</p></div></div>}
+          </div>
+          <div className="session-footer"><span>{language === "ko" ? "빈 박스 출발 수량은 참고용이며, 현재 재고는 별도 교환 기록이 필요합니다." : "Empty-box figure is the starting vehicle count; live stock changes require exchange tracking."}</span><button type="button" className="secondary-button" onClick={() => void endCollectionSession()}>{language === "ko" ? "세션 종료" : "End session"}</button></div>
+        </section>;
+      })()}
       <div className="workspace-grid">
         <section className="panel tab-panel tab-collect"><div className="panel-heading"><div className="section-icon green-icon"><Icon name="truck" size={21} /></div><div><h2>{t("Record a collection")}</h2><p className="muted">{t("수거 등록 · Save a new collection")}</p></div></div>
           <form className="stack-form" onSubmit={saveCollection}>
@@ -980,6 +1022,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
           {arrivalCompanies.length > 1 && arrivalSelectedId && <button type="button" className="arrival-back-button" onClick={() => setArrivalSelectedId("")}>{language === "ko" ? "업체 다시 선택" : "Choose another company"}</button>}
         </section>
       </div>}
+      {profile?.is_active && (profile.role === "driver" || profile.role === "admin") && !activeSession && showSessionChoice && <div className="session-start-backdrop"><section className="session-start-card" role="dialog" aria-modal="true" aria-labelledby="session-start-title"><div className="session-start-brand"><span className="session-start-mark">C</span><div><strong>COLLECTA</strong><small>DAILY OPERATIONS</small></div></div><p className="eyebrow">{language === "ko" ? "새로운 작업일" : "NEW WORK SESSION"}</p><h2 id="session-start-title">{language === "ko" ? "오늘 수거를 시작하시겠습니까?" : "Ready to start collecting?"}</h2><p className="muted">{language === "ko" ? "수거 세션을 시작하거나 앱으로 바로 이동할 수 있습니다." : "Start a collection session or open the app without starting one."}</p><label className="session-empty-input"><span>{language === "ko" ? "차량에 적재한 빈 BOX 수량" : "Empty BOX loaded in vehicle"}</span><input type="number" min="0" step="1" inputMode="numeric" value={sessionEmptyBoxes} onChange={(e)=>setSessionEmptyBoxes(e.target.value)} /></label><button type="button" className="primary-button session-start-button" onClick={()=>void startCollectionSession()} disabled={startingSession}>{startingSession ? (language === "ko" ? "시작 중…" : "Starting…") : (language === "ko" ? "수거 시작" : "START COLLECT")}</button><button type="button" className="session-use-app-button" onClick={()=>setShowSessionChoice(false)}>{language === "ko" ? "앱만 사용하기" : "USE APP"} <span>→</span></button></section></div>}
       <footer>COLLECTA · Food collection operations · v0.2.0</footer>
     </section>
     <nav className="mobile-bottom-nav" aria-label="Main navigation">
