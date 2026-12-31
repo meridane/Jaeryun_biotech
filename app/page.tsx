@@ -9,7 +9,7 @@ import GrapeRouteManager from "./grape-route-manager";
 type BillingType = "FULL_BOX" | "REAL_WEIGHT";
 type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; category: string; is_hyoksin: boolean; billing_type: BillingType | null; latitude: number | null; longitude: number | null; is_active: boolean; is_grape_source: boolean };
 type Profile = { id: string; display_name: string | null; role: "admin" | "driver"; is_active: boolean };
-type Collection = { id: string; company_id: string; box_count: number; weight_kg: number | null; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null; billing_type: BillingType | null } | null; driver: { display_name: string | null } | null };
+type Collection = { id: string; company_id: string; driver_id: string; box_count: number; weight_kg: number | null; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null; billing_type: BillingType | null } | null; driver: { display_name: string | null } | null };
 type NearbyPlace = { id: string; place_name: string; category_name: string; collecta_category: string; phone: string; address_name: string; road_address_name: string; x: string; y: string; distance: string; place_url: string };
 type SavedRoute = { id: string; name: string; company_ids: string[]; ordered_company_ids: string[]; start_location: { latitude: number; longitude: number } | null; created_at: string };
 type CollectionSession = { id: string; driver_id: string; started_at: string; ended_at: string | null; initial_empty_boxes: number };
@@ -211,7 +211,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
     let historyError: { message: string } | null = null;
     for (let start = 0; ; start += 1000) {
       const { data, error: pageError } = await client.from("collections")
-        .select("id, company_id, box_count, weight_kg, collected_at, notes, company:companies(name_ko,name_en,billing_type), driver:profiles!collections_driver_id_fkey(display_name)")
+        .select("id, company_id, driver_id, box_count, weight_kg, collected_at, notes, company:companies(name_ko,name_en,billing_type), driver:profiles!collections_driver_id_fkey(display_name)")
         .is("deleted_at", null).order("collected_at", { ascending: false }).range(start, start + 999);
       if (pageError) { historyError = pageError; break; }
       const page = (data ?? []) as unknown as Collection[];
@@ -794,7 +794,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
       {error && <div className="notice warning">{error}</div>}{notice && <div className="notice"><strong>{notice}</strong></div>}
       <div className="stats-grid"><article className="stat-card"><span>{t("Active companies · 활성 업체")}</span><strong>{companies.length}</strong></article><article className="stat-card"><span>{t("Recent collections · 최근 수거")}</span><strong>{history.length}</strong></article></div>
       {activeSession && (() => {
-        const sessionCollections = history.filter((item) => new Date(item.collected_at).getTime() >= new Date(activeSession.started_at).getTime());
+        const sessionCollections = history.filter((item) => item.driver_id === activeSession.driver_id && new Date(item.collected_at).getTime() >= new Date(activeSession.started_at).getTime());
         const sessionBoxes = sessionCollections.reduce((sum, item) => sum + Number(item.box_count || 0), 0);
         return <section className="live-session-dashboard">
           <div className="live-session-heading"><div><p className="eyebrow">LIVE COLLECTION SESSION</p><h2>{language === "ko" ? "오늘의 수거 현황" : "Today's collection"}</h2><p>{language === "ko" ? "세션 시작" : "Session started"} · {new Date(activeSession.started_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</p></div><span className="session-live-pill"><i/> LIVE</span></div>
