@@ -285,6 +285,15 @@ export default function CollectaMap({ companies, history, language, active }: { 
   }, [active, mapReady, language]);
 
   useEffect(() => {
+    if (!active) {
+      void stopGps(false);
+      return;
+    }
+    void startGps();
+    return () => { void stopGps(false); };
+  }, [active, startGps, stopGps]);
+
+  useEffect(() => {
     const onPageHide = () => {
       if (watchIdRef.current !== null && navigator.geolocation) {
         navigator.geolocation.clearWatch(watchIdRef.current);
@@ -301,16 +310,13 @@ export default function CollectaMap({ companies, history, language, active }: { 
     <div className="collecta-live-gps-panel">
       <div className="collecta-live-gps-copy">
         <strong>{t("Phone GPS location", "휴대전화 GPS 위치")}</strong>
-        <span className={sharing ? "collecta-live-gps-status is-on" : "collecta-live-gps-status"}>{sharing ? t("LIVE · Sharing location", "실시간 · 위치 공유 중") : t("Location sharing is off", "위치 공유 꺼짐")}</span>
+        <span className={sharing ? "collecta-live-gps-status is-on" : "collecta-live-gps-status"}>{sharing ? t("LIVE · Sharing location", "실시간 · 위치 공유 중") : t("Connecting to phone GPS…", "휴대전화 GPS 연결 중…")}</span>
         {lastGpsUpdate && <small>{t("Last update", "마지막 업데이트")}: {lastGpsUpdate}</small>}
       </div>
-      {sharing
-        ? <button type="button" className="collecta-gps-stop" onClick={() => void stopGps()}>{t("Stop GPS", "GPS 중지")}</button>
-        : <button type="button" className="collecta-gps-start" onClick={() => void startGps()}>{t("Start GPS", "GPS 시작")}</button>}
       {gpsMessage && <p role="status" className="collecta-gps-message">{gpsMessage}</p>}
     </div>
     <div ref={hostRef} className="collecta-map-canvas" role="application" aria-label={t("Kakao company map", "카카오 업체 지도")}/>
     {locatedCount === 0 && <p className="nearby-hint">{t("No companies have GPS coordinates yet. Add a location when registering a company.", "GPS 위치가 등록된 업체가 없습니다. 업체 등록 시 위치를 추가하세요.")}</p>}
-    <p className="collecta-live-gps-note">{t("GPS updates about every 5 seconds while COLLECTA is open. Location sharing stops when you press Stop GPS or leave COLLECTA. Recent locations disappear from the map after 2 minutes without an update.", "COLLECTA가 열려 있는 동안 약 5초마다 GPS가 업데이트됩니다. GPS 중지 버튼을 누르거나 COLLECTA를 닫으면 위치 공유가 중지됩니다. 2분 동안 업데이트가 없으면 지도에서 최근 위치가 사라집니다.")}</p>
+    <p className="collecta-live-gps-note">{t("GPS starts automatically when COLLECTA opens and updates about every 5 seconds. Location sharing stops when you leave COLLECTA. Recent locations disappear from the map after 2 minutes without an update.", "COLLECTA를 열면 GPS가 자동으로 시작되고 약 5초마다 업데이트됩니다. COLLECTA를 닫으면 위치 공유가 중지됩니다. 2분 동안 업데이트가 없으면 지도에서 최근 위치가 사라집니다.")}</p>
   </div>;
 }
