@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import CollectaMap from "./collecta-map";
 import CollectRouteMap from "./collect-route-map";
@@ -154,6 +154,9 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
   const [companyLocation, setCompanyLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [locatingCollect, setLocatingCollect] = useState(false);
+  const [arrivalCompanies, setArrivalCompanies] = useState<Company[]>([]);
+  const [arrivalSelectedId, setArrivalSelectedId] = useState("");
+  const arrivalZoneKeyRef = useRef("");
   const [nearbyPlaces, setNearbyPlaces] = useState<NearbyPlace[]>([]);
   const [searchingNearby, setSearchingNearby] = useState(false);
   const [companyNameQuery, setCompanyNameQuery] = useState("");
@@ -401,6 +404,38 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
       setError(geoError.code === 1 ? "Location permission was denied. Allow location access in your browser." : "Unable to get your phone location. Try again.");
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   }
+
+  useEffect(() => {
+    if (activeTab !== "collect" || !profile?.is_active || companies.length === 0 || typeof navigator === "undefined" || !navigator.geolocation) return;
+    const watchId = navigator.geolocation.watchPosition((position) => {
+      const { latitude, longitude } = position.coords;
+      const nearby = companies
+        .filter((company) => company.is_active && company.latitude !== null && company.longitude !== null)
+        .map((company) => ({ company, distance: distanceMetres(latitude, longitude, company.latitude!, company.longitude!) }))
+        .filter((item) => item.distance <= 120)
+        .sort((a, b) => a.distance - b.distance)
+        .map((item) => item.company);
+      if (nearby.length === 0) {
+        arrivalZoneKeyRef.current = "";
+        return;
+      }
+      const zoneKey = nearby.map((company) => company.id).sort().join("|");
+      if (zoneKey === arrivalZoneKeyRef.current) return;
+      arrivalZoneKeyRef.current = zoneKey;
+      setArrivalCompanies(nearby);
+      setArrivalSelectedId(nearby.length === 1 ? nearby[0].id : "");
+      if (nearby.length === 1) {
+        setSelectedCompany(nearby[0].id);
+        setWeightKg("");
+      }
+    }, () => {
+      // Keep the collection page usable if location permission is unavailable.
+    }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+      arrivalZoneKeyRef.current = "";
+    };
+  }, [activeTab, profile?.is_active, companies]);
 
   function startEditCollection(item: Collection) {
     setEditingCollectionId(item.id);
@@ -745,7 +780,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
               <div className="box-count-heading"><span className="box-count-icon"><Icon name="boxes" size={23} /></span><span><strong>{t("Number of boxes")}</strong><small>{language === "ko" ? "수거 박스 수" : "Boxes"}</small></span></div>
               <div className="box-stepper"><button type="button" aria-label="Decrease box count" onClick={() => setBoxCount(String(Math.max(1, (Number(boxCount) || 1) - 1)))}><Icon name="minus" size={20} /></button><strong>{boxCount || "1"}</strong><button type="button" aria-label="Increase box count" onClick={() => setBoxCount(String((Number(boxCount) || 1) + 1))}><Icon name="plus" size={20} /></button></div>
             </div>
-            {selected?.billing_type && <div className="billing-collection-banner"><strong>{selected.billing_type}</strong><small>{selected.billing_type === "FULL_BOX" ? "Billing by box" : "Billing by actual weight"}</small></div>}
+            {selected && <div className="billing-collection-banner"><strong><span aria-hidden="true">⚠</span> {selected.billing_type || "BILLING TYPE NOT SET"}</strong><small>{selected.billing_type === "FULL_BOX" ? "Billing by box" : selected.billing_type === "REAL_WEIGHT" ? "Billing by actual weight" : "Ask admin to configure billing"}</small></div>}
             {selected?.billing_type && <label className="weight-kg-field">KG (optional)<input className="search-input" type="number" min="0" step="0.001" inputMode="decimal" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} placeholder="Enter weight in kg" /></label>}
             <label>{t("Collection note / 수거 메모")}<textarea className="search-input notes-input" value={collectionNotes} onChange={(e) => setCollectionNotes(e.target.value)} placeholder={t("Add details about this collection…")} /></label>
             <div className="collection-camera-row"><label className={`camera-icon-button${uploadingCollectionPhotos ? " disabled" : ""}`} title="Take a collection photo" aria-label="Take a collection photo">{uploadingCollectionPhotos ? <span className="photo-upload-spinner" aria-label="Uploading" /> : <Icon name="camera" size={24}/>}<input type="file" accept="image/*" capture="environment" disabled={uploadingCollectionPhotos || saving} onChange={(e) => { const file = e.target.files?.[0]; if (file) setCollectionPhotos((current) => [...current, file]); e.currentTarget.value = ""; }}/></label></div>
@@ -928,6 +963,23 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
       </div>}
       <section className="panel tab-map"><div className="panel-heading"><div className="section-icon green-icon"><Icon name="map" size={21}/></div><div><h2>{language === "ko" ? "업체 지도" : "Company map"}</h2><p className="muted">{language === "ko" ? "업체 위치와 마지막 수거 정보" : "Company locations and latest collection details"}</p></div></div><CollectaMap companies={companies} history={history} language={language} active={activeTab === "map" || (typeof window !== "undefined" && window.innerWidth > 760)}/></section>
       <div className={`tab-panel tab-grape${activeTab === "grape" ? " active" : ""}`}><GrapeRouteManager companies={companies.filter((company) => company.is_grape_source)} supabase={supabase} language={language} canManage={profile?.role === "admin" && profile.is_active}/></div>
+      {arrivalCompanies.length > 0 && <div className="arrival-alert-backdrop" role="presentation">
+        <section className="arrival-alert-card" role="dialog" aria-modal="true" aria-labelledby="arrival-alert-title">
+          <div className="arrival-alert-heading"><span className="arrival-alert-icon" aria-hidden="true">!</span><div><small>{language === "ko" ? "업체 도착 감지" : "COMPANY ARRIVAL DETECTED"}</small><h2 id="arrival-alert-title">{arrivalCompanies.length > 1 ? (language === "ko" ? "어느 업체에 도착했습니까?" : "Which company are you at?") : (language === "ko" ? "업체 근처에 도착했습니다" : "You are near a company")}</h2></div><button type="button" aria-label="Close" onClick={() => { setArrivalCompanies([]); setArrivalSelectedId(""); }}>×</button></div>
+          {arrivalCompanies.length > 1 && !arrivalSelectedId ? <div className="arrival-company-choices">{arrivalCompanies.map((company) => <button type="button" key={company.id} onClick={() => { setArrivalSelectedId(company.id); setSelectedCompany(company.id); setWeightKg(""); }}><span>{company.name_ko || company.name_en || "Unnamed company"}</span><strong>{company.billing_type || "NOT SET"}</strong></button>)}</div> : (() => {
+            const arrivalCompany = arrivalCompanies.find((company) => company.id === arrivalSelectedId) || arrivalCompanies[0];
+            if (!arrivalCompany) return null;
+            return <div className="arrival-company-details">
+              <h3>{arrivalCompany.name_ko || arrivalCompany.name_en || "Unnamed company"}</h3>
+              <div className="arrival-billing-warning"><span aria-hidden="true">⚠</span><strong>{arrivalCompany.billing_type || "BILLING TYPE NOT SET"}</strong></div>
+              <p>{arrivalCompany.billing_type === "FULL_BOX" ? (language === "ko" ? "박스 단위로 수거량을 기록하세요." : "Record the collection by number of boxes.") : arrivalCompany.billing_type === "REAL_WEIGHT" ? (language === "ko" ? "실제 중량 기준 업체입니다. 박스 수와 실제 중량을 확인하세요." : "Actual-weight company. Check box count and measured weight.") : (language === "ko" ? "관리자에게 과금 유형 설정을 요청하세요." : "Ask an admin to configure this company's billing type.")}</p>
+              <div className="arrival-counter"><span>{language === "ko" ? "수거 박스 수" : "BOX COUNT"}</span><div className="box-stepper"><button type="button" aria-label="Decrease box count" onClick={() => setBoxCount(String(Math.max(1, (Number(boxCount) || 1) - 1)))}><Icon name="minus" size={20}/></button><strong>{boxCount || "1"}</strong><button type="button" aria-label="Increase box count" onClick={() => setBoxCount(String((Number(boxCount) || 1) + 1))}><Icon name="plus" size={20}/></button></div></div>
+              <button type="button" className="arrival-confirm-button" onClick={() => { setSelectedCompany(arrivalCompany.id); setArrivalCompanies([]); setArrivalSelectedId(""); }}> {language === "ko" ? "수거 입력 계속" : "Continue to collection"} </button>
+            </div>;
+          })()}
+          {arrivalCompanies.length > 1 && arrivalSelectedId && <button type="button" className="arrival-back-button" onClick={() => setArrivalSelectedId("")}>{language === "ko" ? "업체 다시 선택" : "Choose another company"}</button>}
+        </section>
+      </div>}
       <footer>COLLECTA · Food collection operations · v0.2.0</footer>
     </section>
     <nav className="mobile-bottom-nav" aria-label="Main navigation">
