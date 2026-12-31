@@ -394,6 +394,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
         return;
       }
       setSelectedCompany(nearest.company.id);
+      setWeightKg("");
       setNotice(`Nearest company selected: ${nearest.company.name_ko || nearest.company.name_en || "Company"} · ${Math.round(nearest.distance)} m away`);
     }, (geoError) => {
       setLocatingCollect(false);
@@ -679,6 +680,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
       phone: place.phone || "",
       category: nearbyCategoryKey(place) === "other" ? "other" : nearbyCategoryKey(place) as CompanyCategory,
       is_hyoksin: false,
+      billing_type: null,
     });
     setCompanyLocation({ latitude: Number(place.y), longitude: Number(place.x) });
     setNearbyPlaces([]);
@@ -783,7 +785,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
                   {profile?.role === "admin" && <div className="collection-detail-actions"><button type="button" className="secondary-button" onClick={() => startEditCollection(selectedDailyCollection)} disabled={saving}><Icon name="edit" size={17}/>{language === "ko" ? "수거 기록 수정" : "Edit collection"}</button><button type="button" className="collection-delete-button" onClick={() => void deleteCollection(selectedDailyCollection)} disabled={saving}>{language === "ko" ? "수거 기록 삭제" : "Delete collection"}</button></div>}
                   {editingCollectionId === selectedDailyCollection.id && <form className="stack-form" style={{marginTop:16,paddingTop:16,borderTop:"1px solid var(--border, #e5e7eb)"}} onSubmit={updateCollection}>
                     <h3>{language === "ko" ? "수거 기록 수정" : "Correct collection record"}</h3>
-                    <label>{language === "ko" ? "업체" : "Company"}<select className="search-input" value={editCollectionCompanyId} onChange={(e) => setEditCollectionCompanyId(e.target.value)} required>{companies.map((c) => <option key={c.id} value={c.id}>{c.name_ko || c.name_en || "Unnamed company"}{c.name_ko && c.name_en ? " · " + c.name_en : ""}</option>)}</select></label>
+                    <label>{language === "ko" ? "업체" : "Company"}<select className="search-input" value={editCollectionCompanyId} onChange={(e) => { setEditCollectionCompanyId(e.target.value); setEditCollectionWeightKg(""); }} required>{companies.map((c) => <option key={c.id} value={c.id}>{c.name_ko || c.name_en || "Unnamed company"}{c.name_ko && c.name_en ? " · " + c.name_en : ""}</option>)}</select></label>
                     <label>{language === "ko" ? "박스 수량" : "Number of boxes"}<input className="search-input" type="number" min="1" step="1" value={editCollectionBoxCount} onChange={(e) => setEditCollectionBoxCount(e.target.value)} required /></label>
                     {companies.find((c) => c.id === editCollectionCompanyId)?.billing_type && <label className="weight-kg-field">KG (optional)<input className="search-input" type="number" min="0" step="0.001" inputMode="decimal" value={editCollectionWeightKg} onChange={(e) => setEditCollectionWeightKg(e.target.value)} placeholder="Enter weight in kg" /></label>}
                     <label>{language === "ko" ? "메모" : "Notes"}<textarea className="search-input notes-input" value={editCollectionNotes} onChange={(e) => setEditCollectionNotes(e.target.value)} /></label>
