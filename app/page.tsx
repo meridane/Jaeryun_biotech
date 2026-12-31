@@ -6,9 +6,10 @@ import CollectaMap from "./collecta-map";
 import CollectRouteMap from "./collect-route-map";
 import GrapeRouteManager from "./grape-route-manager";
 
-type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; category: string; is_hyoksin: boolean; latitude: number | null; longitude: number | null; is_active: boolean; is_grape_source: boolean };
+type BillingType = "FULL_BOX" | "REAL_WEIGHT";
+type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; phone: string | null; category: string; is_hyoksin: boolean; billing_type: BillingType | null; latitude: number | null; longitude: number | null; is_active: boolean; is_grape_source: boolean };
 type Profile = { id: string; display_name: string | null; role: "admin" | "driver"; is_active: boolean };
-type Collection = { id: string; company_id: string; box_count: number; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null } | null; driver: { display_name: string | null } | null };
+type Collection = { id: string; company_id: string; box_count: number; weight_kg: number | null; collected_at: string; notes: string | null; company: { name_ko: string | null; name_en: string | null; billing_type: BillingType | null } | null; driver: { display_name: string | null } | null };
 type NearbyPlace = { id: string; place_name: string; category_name: string; collecta_category: string; phone: string; address_name: string; road_address_name: string; x: string; y: string; distance: string; place_url: string };
 type SavedRoute = { id: string; name: string; company_ids: string[]; ordered_company_ids: string[]; start_location: { latitude: number; longitude: number } | null; created_at: string };
 
@@ -137,8 +138,10 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
   const [query, setQuery] = useState("");
   const [companyCategoryFilter, setCompanyCategoryFilter] = useState("all");
   const [companyHyoksinOnly, setCompanyHyoksinOnly] = useState(false);
+  const [companyBillingFilter, setCompanyBillingFilter] = useState<"all" | BillingType>("all");
   const [selectedCompany, setSelectedCompany] = useState("");
   const [boxCount, setBoxCount] = useState("1");
+  const [weightKg, setWeightKg] = useState("");
   const [collectionNotes, setCollectionNotes] = useState("");
   const [collectionPhotos, setCollectionPhotos] = useState<File[]>([]);
   const [photoCompany, setPhotoCompany] = useState<Company | null>(null);
@@ -147,7 +150,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
   const [loadingCompanyPhotos, setLoadingCompanyPhotos] = useState(false);
   const [uploadingCompanyPhotos, setUploadingCompanyPhotos] = useState(false);
   const [uploadingCollectionPhotos, setUploadingCollectionPhotos] = useState(false);
-  const [newCompany, setNewCompany] = useState({ name_ko: "", name_en: "", address: "", phone: "", category: "other" as CompanyCategory, is_hyoksin: false });
+  const [newCompany, setNewCompany] = useState({ name_ko: "", name_en: "", address: "", phone: "", category: "other" as CompanyCategory, is_hyoksin: false, billing_type: null as BillingType | null });
   const [companyLocation, setCompanyLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [locatingCollect, setLocatingCollect] = useState(false);
@@ -175,6 +178,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
   const [editingCollectionId, setEditingCollectionId] = useState<string | null>(null);
   const [editCollectionCompanyId, setEditCollectionCompanyId] = useState("");
   const [editCollectionBoxCount, setEditCollectionBoxCount] = useState("1");
+  const [editCollectionWeightKg, setEditCollectionWeightKg] = useState("");
   const [editCollectionNotes, setEditCollectionNotes] = useState("");
   const [routeSelectedIds, setRouteSelectedIds] = useState<string[]>([]);
   const [routeOrderIds, setRouteOrderIds] = useState<string[]>([]);
@@ -192,13 +196,13 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
     setUserEmail(userData.user.email ?? null);
     const [{ data: profileData, error: profileError }, { data: companyData, error: companyError }] = await Promise.all([
       client.from("profiles").select("id, display_name, role, is_active").eq("id", userData.user.id).maybeSingle(),
-      client.from("companies").select("id, name_ko, name_en, address, phone, category, is_hyoksin, latitude, longitude, is_active, is_grape_source").eq("is_active", true).order("name_ko")
+      client.from("companies").select("id, name_ko, name_en, address, phone, category, is_hyoksin, billing_type, latitude, longitude, is_active, is_grape_source").eq("is_active", true).order("name_ko")
     ]);
     let allHistory: Collection[] = [];
     let historyError: { message: string } | null = null;
     for (let start = 0; ; start += 1000) {
       const { data, error: pageError } = await client.from("collections")
-        .select("id, company_id, box_count, collected_at, notes, company:companies(name_ko,name_en), driver:profiles!collections_driver_id_fkey(display_name)")
+        .select("id, company_id, box_count, weight_kg, collected_at, notes, company:companies(name_ko,name_en,billing_type), driver:profiles!collections_driver_id_fkey(display_name)")
         .is("deleted_at", null).order("collected_at", { ascending: false }).range(start, start + 999);
       if (pageError) { historyError = pageError; break; }
       const page = (data ?? []) as unknown as Collection[];
@@ -401,6 +405,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
     setEditingCollectionId(item.id);
     setEditCollectionCompanyId(item.company_id);
     setEditCollectionBoxCount(String(item.box_count));
+    setEditCollectionWeightKg(item.weight_kg === null ? "" : String(item.weight_kg));
     setEditCollectionNotes(item.notes || "");
     setError(""); setNotice("");
   }
@@ -409,7 +414,8 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
     event.preventDefault();
     if (!supabase || profile?.role !== "admin" || !profile.is_active || !editingCollectionId) return;
     const count = Number(editCollectionBoxCount);
-    if (!editCollectionCompanyId || !Number.isInteger(count) || count < 1) {
+    const weight = editCollectionWeightKg.trim() === "" ? null : Number(editCollectionWeightKg);
+    if (!editCollectionCompanyId || !Number.isInteger(count) || count < 1 || (weight !== null && (!Number.isFinite(weight) || weight < 0))) {
       setError(language === "ko" ? "업체를 선택하고 올바른 박스 수를 입력하세요." : "Choose a company and enter a valid box count.");
       return;
     }
@@ -417,6 +423,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
     const { error: updateError } = await supabase.from("collections").update({
       company_id: editCollectionCompanyId,
       box_count: count,
+      weight_kg: weight,
       notes: editCollectionNotes.trim() || null
     }).eq("id", editingCollectionId);
     if (updateError) setError(updateError.message);
@@ -461,10 +468,11 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
     if (!supabase || !profile || profile.role !== "driver" && profile.role !== "admin") return;
     if (!profile.is_active) { setError("Your account is inactive. Contact the administrator."); return; }
     const count = Number(boxCount);
-    if (!selectedCompany || !Number.isInteger(count) || count < 1) { setError("Choose a company and enter a valid box count."); return; }
+    const weight = weightKg.trim() === "" ? null : Number(weightKg);
+    if (!selectedCompany || !Number.isInteger(count) || count < 1 || (weight !== null && (!Number.isFinite(weight) || weight < 0))) { setError("Choose a company and enter a valid box count."); return; }
     setSaving(true); setError(""); setNotice("");
     const { data: createdCollection, error: insertError } = await supabase.from("collections").insert({
-      company_id: selectedCompany, driver_id: profile.id, box_count: count,
+      company_id: selectedCompany, driver_id: profile.id, box_count: count, weight_kg: weight,
       notes: collectionNotes.trim() || null
     }).select("id").single();
     if (insertError) setError(insertError.message);
@@ -481,7 +489,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
         setUploadingCollectionPhotos(false);
       }
       setNotice(photoError ? `Collection saved, but a photo could not be uploaded: ${photoError}` : "Collection saved successfully · Collecte enregistrée.");
-      setBoxCount("1"); setCollectionNotes(""); setCollectionPhotos([]); await loadWorkspace(supabase);
+      setBoxCount("1"); setWeightKg(""); setCollectionNotes(""); setCollectionPhotos([]); await loadWorkspace(supabase);
     }
     setSaving(false);
   }
@@ -519,10 +527,11 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
       phone: newCompany.phone.trim() || null,
       category: newCompany.category,
       is_hyoksin: newCompany.is_hyoksin,
+      billing_type: newCompany.billing_type,
       created_by: profile.id, updated_by: profile.id
     });
     if (insertError) setError(insertError.message);
-    else { setNotice("Company added successfully · 업체가 추가되었습니다."); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other", is_hyoksin: false }); setCompanyLocation(null); setShowCompanyForm(false); await loadWorkspace(supabase); }
+    else { setNotice("Company added successfully · 업체가 추가되었습니다."); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other", is_hyoksin: false, billing_type: null }); setCompanyLocation(null); setShowCompanyForm(false); await loadWorkspace(supabase); }
     setSaving(false);
   }
 
@@ -562,7 +571,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
 
   function startEditCompany(company: Company) {
     setEditingCompanyId(company.id);
-    setNewCompany({ name_ko: company.name_ko ?? "", name_en: company.name_en ?? "", address: company.address.startsWith("GPS:") ? "" : company.address, phone: company.phone ?? "", category: (company.category || "other") as CompanyCategory, is_hyoksin: !!company.is_hyoksin });
+    setNewCompany({ name_ko: company.name_ko ?? "", name_en: company.name_en ?? "", address: company.address.startsWith("GPS:") ? "" : company.address, phone: company.phone ?? "", category: (company.category || "other") as CompanyCategory, is_hyoksin: !!company.is_hyoksin, billing_type: company.billing_type ?? null });
     setCompanyLocation(company.latitude !== null && company.longitude !== null ? { latitude: company.latitude, longitude: company.longitude } : null);
     setShowCompanyForm(false);
     setError(""); setNotice("");
@@ -590,10 +599,11 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
       phone: newCompany.phone.trim() || null,
       category: newCompany.category,
       is_hyoksin: newCompany.is_hyoksin,
+      billing_type: newCompany.billing_type,
       updated_by: profile.id
     }).eq("id", editingCompanyId);
     if (updateError) setError(updateError.message);
-    else { setNotice("Company updated successfully."); setEditingCompanyId(null); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other", is_hyoksin: false }); setCompanyLocation(null); await loadWorkspace(supabase); }
+    else { setNotice("Company updated successfully."); setEditingCompanyId(null); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other", is_hyoksin: false, billing_type: null }); setCompanyLocation(null); await loadWorkspace(supabase); }
     setSaving(false);
   }
 
@@ -626,7 +636,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
   }
 
   function selectCompanyNameResult(place: NearbyPlace) {
-    setNewCompany({ name_ko: place.place_name, name_en: "", address: place.road_address_name || place.address_name, phone: place.phone || "", category: nearbyCategoryKey(place) === "other" ? "other" : nearbyCategoryKey(place) as CompanyCategory, is_hyoksin: false });
+    setNewCompany({ name_ko: place.place_name, name_en: "", address: place.road_address_name || place.address_name, phone: place.phone || "", category: nearbyCategoryKey(place) === "other" ? "other" : nearbyCategoryKey(place) as CompanyCategory, is_hyoksin: false, billing_type: null });
     setCompanyLocation({ latitude: Number(place.y), longitude: Number(place.x) });
     setCompanyNameResults([]); setCompanyNameQuery(""); setCompanyAddMode("manual"); setNotice(`Selected: ${place.place_name}`); setError("");
   }
@@ -680,7 +690,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
   const filteredCompanies = companies.filter((company) => {
     const term = query.trim().toLowerCase();
     const matchesText = !term || [company.name_ko ?? "", company.name_en ?? "", company.address, company.phone ?? ""].some((value) => value.toLowerCase().includes(term));
-    return matchesText && (companyCategoryFilter === "all" || company.category === companyCategoryFilter) && (!companyHyoksinOnly || company.is_hyoksin);
+    return matchesText && (companyCategoryFilter === "all" || company.category === companyCategoryFilter) && (!companyHyoksinOnly || company.is_hyoksin) && (companyBillingFilter === "all" || company.billing_type === companyBillingFilter);
   });
   const selected = companies.find((company) => company.id === selectedCompany);
   const historyCutoff = historyPeriod === "all" ? null : Date.now() - Number(historyPeriod) * 24 * 60 * 60 * 1000;
@@ -728,11 +738,13 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
               <span><strong>{t(locatingCollect ? "Finding nearest company…" : "Add collect by localisation")}</strong><small>{t("현재 위치로 가장 가까운 업체 자동 선택")}</small></span>
               <span className="location-collect-arrow">›</span>
             </button>
-            <label>{t("Company / 업체")}<select className="search-input" value={selectedCompany} onChange={(e) => setSelectedCompany(e.target.value)} required><option value="">{t("Select a company")}</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.name_ko || c.name_en || "Unnamed company"}{c.name_ko && c.name_en ? " · " + c.name_en : ""}</option>)}</select></label>
+            <label>{t("Company / 업체")}<select className="search-input" value={selectedCompany} onChange={(e) => { setSelectedCompany(e.target.value); setWeightKg(""); }} required><option value="">{t("Select a company")}</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.name_ko || c.name_en || "Unnamed company"}{c.name_ko && c.name_en ? " · " + c.name_en : ""}</option>)}</select></label>
             <div className="box-count-card">
               <div className="box-count-heading"><span className="box-count-icon"><Icon name="boxes" size={23} /></span><span><strong>{t("Number of boxes")}</strong><small>{language === "ko" ? "수거 박스 수" : "Boxes"}</small></span></div>
               <div className="box-stepper"><button type="button" aria-label="Decrease box count" onClick={() => setBoxCount(String(Math.max(1, (Number(boxCount) || 1) - 1)))}><Icon name="minus" size={20} /></button><strong>{boxCount || "1"}</strong><button type="button" aria-label="Increase box count" onClick={() => setBoxCount(String((Number(boxCount) || 1) + 1))}><Icon name="plus" size={20} /></button></div>
             </div>
+            {selected?.billing_type && <div className="billing-collection-banner"><strong>{selected.billing_type}</strong><small>{selected.billing_type === "FULL_BOX" ? "Billing by box" : "Billing by actual weight"}</small></div>}
+            {selected?.billing_type && <label className="weight-kg-field">KG (optional)<input className="search-input" type="number" min="0" step="0.001" inputMode="decimal" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} placeholder="Enter weight in kg" /></label>}
             <label>{t("Collection note / 수거 메모")}<textarea className="search-input notes-input" value={collectionNotes} onChange={(e) => setCollectionNotes(e.target.value)} placeholder={t("Add details about this collection…")} /></label>
             <div className="collection-camera-row"><label className={`camera-icon-button${uploadingCollectionPhotos ? " disabled" : ""}`} title="Take a collection photo" aria-label="Take a collection photo">{uploadingCollectionPhotos ? <span className="photo-upload-spinner" aria-label="Uploading" /> : <Icon name="camera" size={24}/>}<input type="file" accept="image/*" capture="environment" disabled={uploadingCollectionPhotos || saving} onChange={(e) => { const file = e.target.files?.[0]; if (file) setCollectionPhotos((current) => [...current, file]); e.currentTarget.value = ""; }}/></label></div>
             {collectionPhotos.length > 0 && <div className="selected-photo-list">{collectionPhotos.map((file,i) => <span key={i}><Icon name="image" size={15}/>{file.name}</span>)}</div>}
@@ -753,7 +765,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
               <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,260px),1fr))",gap:14}}>
                 <div style={{display:"grid",gap:8,alignContent:"start"}}>
                   {dailyCollections.map((item) => <button type="button" key={item.id} onClick={() => setSelectedDailyCollectionId(item.id)} aria-pressed={(selectedDailyCollection?.id === item.id)} style={{textAlign:"left",padding:14,borderRadius:12,border:selectedDailyCollection?.id === item.id ? "2px solid var(--primary, #16a34a)" : "1px solid var(--border, #e5e7eb)",background:selectedDailyCollection?.id === item.id ? "var(--surface-soft, #f0fdf4)" : "var(--surface, #fff)",color:"inherit",cursor:"pointer"}}>
-                    <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"}}><strong>{item.company?.name_ko || item.company?.name_en || "Company"}</strong><span className="history-box-badge"><Icon name="boxes" size={14}/>{item.box_count}</span></div>
+                    <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"}}><strong>{item.company?.name_ko || item.company?.name_en || "Company"}</strong><span className="history-box-badge"><Icon name="boxes" size={14}/>{item.box_count}{item.weight_kg !== null ? ` · ${Number(item.weight_kg).toLocaleString()} kg` : ""}</span></div>
                     <small className="muted">{new Date(item.collected_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · {item.driver?.display_name || "Driver"}</small>
                   </button>)}
                 </div>
@@ -763,6 +775,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
                   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
                     <div><small className="muted">{language === "ko" ? "수거 날짜" : "Date & time"}</small><strong style={{display:"block"}}>{new Date(selectedDailyCollection.collected_at).toLocaleString()}</strong></div>
                     <div><small className="muted">{language === "ko" ? "박스 수" : "Boxes"}</small><strong style={{display:"block",fontSize:24}}>{selectedDailyCollection.box_count}</strong></div>
+                    {selectedDailyCollection.weight_kg !== null && <div><small className="muted">KG</small><strong style={{display:"block",fontSize:24}}>{Number(selectedDailyCollection.weight_kg).toLocaleString()} kg</strong></div>}
                     <div><small className="muted">{language === "ko" ? "담당 기사" : "Driver"}</small><strong style={{display:"block"}}>{selectedDailyCollection.driver?.display_name || "—"}</strong></div>
                   </div>
                   <div style={{marginTop:14}}><small className="muted">{language === "ko" ? "수거 메모" : "Collection notes"}</small><p style={{margin:"5px 0 0",whiteSpace:"pre-wrap"}}>{selectedDailyCollection.notes || (language === "ko" ? "메모 없음" : "No notes added.")}</p></div>
@@ -772,6 +785,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
                     <h3>{language === "ko" ? "수거 기록 수정" : "Correct collection record"}</h3>
                     <label>{language === "ko" ? "업체" : "Company"}<select className="search-input" value={editCollectionCompanyId} onChange={(e) => setEditCollectionCompanyId(e.target.value)} required>{companies.map((c) => <option key={c.id} value={c.id}>{c.name_ko || c.name_en || "Unnamed company"}{c.name_ko && c.name_en ? " · " + c.name_en : ""}</option>)}</select></label>
                     <label>{language === "ko" ? "박스 수량" : "Number of boxes"}<input className="search-input" type="number" min="1" step="1" value={editCollectionBoxCount} onChange={(e) => setEditCollectionBoxCount(e.target.value)} required /></label>
+                    {companies.find((c) => c.id === editCollectionCompanyId)?.billing_type && <label className="weight-kg-field">KG (optional)<input className="search-input" type="number" min="0" step="0.001" inputMode="decimal" value={editCollectionWeightKg} onChange={(e) => setEditCollectionWeightKg(e.target.value)} placeholder="Enter weight in kg" /></label>}
                     <label>{language === "ko" ? "메모" : "Notes"}<textarea className="search-input notes-input" value={editCollectionNotes} onChange={(e) => setEditCollectionNotes(e.target.value)} /></label>
                     <div className="company-actions"><button className="primary-button" disabled={saving}>{saving ? (language === "ko" ? "저장 중…" : "Saving…") : (language === "ko" ? "변경 저장" : "Save correction")}</button><button type="button" className="secondary-button" disabled={saving} onClick={() => setEditingCollectionId(null)}>{language === "ko" ? "취소" : "Cancel"}</button></div>
                   </form>}
@@ -789,9 +803,15 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
               {COMPANY_CATEGORIES.map((category) => <option key={category} value={category}>{companyCategoryLabel(category, language)}</option>)}
             </select>
           </label>
-          <div className="company-list">{filteredCompanies.map((c) => <article className="company-row" key={c.id}><div className={`company-avatar company-category-avatar company-category-${c.category || "other"}`} title={companyCategoryLabel(c.category || "other", language)}><Icon name={companyCategoryIcon(c.category || "other")} size={21}/></div><div className="company-info"><strong>{c.name_ko || c.name_en || "Unnamed company"}</strong>{c.name_en && <span>{c.name_en}</span>}<span className="company-category-label">{companyCategoryLabel(c.category || "other", language)}</span>{c.is_hyoksin && <span className="hyoksin-tag">HYOKSIN</span>}<small>{c.address}</small>{c.phone && <small>{c.phone}</small>}<div className="company-actions">{profile?.role === "admin" && <button type="button" className="icon-action edit-action" aria-label="Edit company" title="Edit company" onClick={() => startEditCompany(c)}><Icon name="edit" size={17} /></button>}<a className="icon-action map-action" href={c.latitude !== null && c.longitude !== null ? `kakaomap://look?p=${c.latitude},${c.longitude}` : `kakaomap://search?q=${encodeURIComponent(c.address)}`} aria-label="Open KakaoMap app" title="Open KakaoMap app"><Icon name="map" size={17} /></a><button type="button" className="icon-action photo-action" aria-label="Company photos" title="Company and box location photos" onClick={() => void openCompanyPhotos(c)}><Icon name="camera" size={17}/></button></div></div><span className="active-dot" /></article>)}
+          <label className="category-filter-label">Billing type
+            <select className="search-input category-filter" value={companyBillingFilter} onChange={(e) => setCompanyBillingFilter(e.target.value as "all" | BillingType)}>
+              <option value="all">All billing types</option><option value="FULL_BOX">FULL_BOX</option><option value="REAL_WEIGHT">REAL_WEIGHT</option>
+            </select>
+          </label>
+          <div className="company-list">{filteredCompanies.map((c) => <article className="company-row" key={c.id}><div className={`company-avatar company-category-avatar company-category-${c.category || "other"}`} title={companyCategoryLabel(c.category || "other", language)}><Icon name={companyCategoryIcon(c.category || "other")} size={21}/></div><div className="company-info"><strong>{c.name_ko || c.name_en || "Unnamed company"}</strong>{c.name_en && <span>{c.name_en}</span>}<span className="company-category-label">{companyCategoryLabel(c.category || "other", language)}</span>{c.is_hyoksin && <span className="hyoksin-tag">HYOKSIN</span>}{c.billing_type && <span className="billing-type-tag">{c.billing_type}</span>}<small>{c.address}</small>{c.phone && <small>{c.phone}</small>}<div className="company-actions">{profile?.role === "admin" && <button type="button" className="icon-action edit-action" aria-label="Edit company" title="Edit company" onClick={() => startEditCompany(c)}><Icon name="edit" size={17} /></button>}<a className="icon-action map-action" href={c.latitude !== null && c.longitude !== null ? `kakaomap://look?p=${c.latitude},${c.longitude}` : `kakaomap://search?q=${encodeURIComponent(c.address)}`} aria-label="Open KakaoMap app" title="Open KakaoMap app"><Icon name="map" size={17} /></a><button type="button" className="icon-action photo-action" aria-label="Company photos" title="Company and box location photos" onClick={() => void openCompanyPhotos(c)}><Icon name="camera" size={17}/></button></div></div><span className="active-dot" /></article>)}
           {filteredCompanies.length === 0 && <div className="empty-state"><strong>{t("No companies found")}</strong><p>{t("Add companies from the administrator account.")}</p></div>}</div>
-          {(showCompanyForm || editingCompanyId) && profile?.role === "admin" && <div className="company-modal-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) { setShowCompanyForm(false); setEditingCompanyId(null); } }}><section className="company-modal" role="dialog" aria-modal="true" aria-label={editingCompanyId ? t("Edit company") : t("Add company")}><div className="company-modal-heading"><div><p className="eyebrow">COLLECTA</p><h2>{editingCompanyId ? t("Edit company") : t("Add company · 업체 추가")}</h2></div><button type="button" className="icon-action" aria-label={t("Close")} onClick={() => { setShowCompanyForm(false); setEditingCompanyId(null); }}>×</button></div>{!editingCompanyId && companyAddMode === "choices" && <div className="company-add-choices"><button type="button" className="company-add-choice" onClick={() => setCompanyAddMode("manual")}><span className="company-choice-icon"><Icon name="edit" size={21}/></span><span><strong>Manually</strong><small>{language === "ko" ? "업체 정보를 직접 입력" : "Enter company details yourself"}</small></span><b>›</b></button><button type="button" className="company-add-choice" onClick={() => setCompanyAddMode("nearby")}><span className="company-choice-icon"><Icon name="pin" size={21}/></span><span><strong>Nearby company</strong><small>{language === "ko" ? "현재 위치 주변 업체 검색" : "Find businesses around your location"}</small></span><b>›</b></button><button type="button" className="company-add-choice" onClick={() => setCompanyAddMode("search")}><span className="company-choice-icon"><Icon name="search" size={21}/></span><span><strong>Search company</strong><small>{language === "ko" ? "업체명으로 검색" : "Search by company name"}</small></span><b>›</b></button></div>}{(editingCompanyId || companyAddMode !== "choices") && <form className="stack-form company-form" onSubmit={editingCompanyId ? updateCompany : saveCompany}>{(editingCompanyId || companyAddMode === "manual") && <><label>{t("Korean name (optional)")}<input className="search-input" value={newCompany.name_ko} onChange={(e) => setNewCompany({...newCompany,name_ko:e.target.value})} /></label><label>{t("English name")}<input className="search-input" value={newCompany.name_en} onChange={(e) => setNewCompany({...newCompany,name_en:e.target.value})} /></label><label>{t("Address")}<input className="search-input" value={newCompany.address} onChange={(e) => setNewCompany({...newCompany,address:e.target.value})} placeholder="Enter address or use GPS location" /></label><label>{t("Category / 업종")}<select className="search-input" value={newCompany.category} onChange={(e) => setNewCompany({...newCompany,category:e.target.value as CompanyCategory})}>{COMPANY_CATEGORIES.map((category) => <option key={category} value={category}>{companyCategoryLabel(category, language)}</option>)}</select></label><label className="hyoksin-checkbox"><input type="checkbox" checked={newCompany.is_hyoksin} onChange={(e) => setNewCompany({...newCompany,is_hyoksin:e.target.checked})} /><span><strong>Hyoksin</strong><small>{language === "ko" ? "혁신 업체 태그" : "Mark this company with the Hyoksin tag"}</small></span></label></>}
+          {(showCompanyForm || editingCompanyId) && profile?.role === "admin" && <div className="company-modal-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) { setShowCompanyForm(false); setEditingCompanyId(null); } }}><section className="company-modal" role="dialog" aria-modal="true" aria-label={editingCompanyId ? t("Edit company") : t("Add company")}><div className="company-modal-heading"><div><p className="eyebrow">COLLECTA</p><h2>{editingCompanyId ? t("Edit company") : t("Add company · 업체 추가")}</h2></div><button type="button" className="icon-action" aria-label={t("Close")} onClick={() => { setShowCompanyForm(false); setEditingCompanyId(null); }}>×</button></div>{!editingCompanyId && companyAddMode === "choices" && <div className="company-add-choices"><button type="button" className="company-add-choice" onClick={() => setCompanyAddMode("manual")}><span className="company-choice-icon"><Icon name="edit" size={21}/></span><span><strong>Manually</strong><small>{language === "ko" ? "업체 정보를 직접 입력" : "Enter company details yourself"}</small></span><b>›</b></button><button type="button" className="company-add-choice" onClick={() => setCompanyAddMode("nearby")}><span className="company-choice-icon"><Icon name="pin" size={21}/></span><span><strong>Nearby company</strong><small>{language === "ko" ? "현재 위치 주변 업체 검색" : "Find businesses around your location"}</small></span><b>›</b></button><button type="button" className="company-add-choice" onClick={() => setCompanyAddMode("search")}><span className="company-choice-icon"><Icon name="search" size={21}/></span><span><strong>Search company</strong><small>{language === "ko" ? "업체명으로 검색" : "Search by company name"}</small></span><b>›</b></button></div>}{(editingCompanyId || companyAddMode !== "choices") && <form className="stack-form company-form" onSubmit={editingCompanyId ? updateCompany : saveCompany}>{(editingCompanyId || companyAddMode === "manual") && <><label>{t("Korean name (optional)")}<input className="search-input" value={newCompany.name_ko} onChange={(e) => setNewCompany({...newCompany,name_ko:e.target.value})} /></label><label>{t("English name")}<input className="search-input" value={newCompany.name_en} onChange={(e) => setNewCompany({...newCompany,name_en:e.target.value})} /></label><label>{t("Address")}<input className="search-input" value={newCompany.address} onChange={(e) => setNewCompany({...newCompany,address:e.target.value})} placeholder="Enter address or use GPS location" /></label><label>{t("Category / 업종")}<select className="search-input" value={newCompany.category} onChange={(e) => setNewCompany({...newCompany,category:e.target.value as CompanyCategory})}>{COMPANY_CATEGORIES.map((category) => <option key={category} value={category}>{companyCategoryLabel(category, language)}</option>)}</select></label><label className="hyoksin-checkbox"><input type="checkbox" checked={newCompany.is_hyoksin} onChange={(e) => setNewCompany({...newCompany,is_hyoksin:e.target.checked})} /><span><strong>Hyoksin</strong><small>{language === "ko" ? "혁신 업체 태그" : "Mark this company with the Hyoksin tag"}</small></span></label>
+          <label>Billing type / 결제 방식<select className="search-input" value={newCompany.billing_type ?? ""} onChange={(e) => setNewCompany({...newCompany,billing_type:(e.target.value || null) as BillingType | null})}><option value="">Standard / No special billing</option><option value="FULL_BOX">FULL_BOX</option><option value="REAL_WEIGHT">REAL_WEIGHT</option></select></label></>}
           {!editingCompanyId && companyAddMode === "search" && <div className="company-name-search-block">
             <label>{t("Search company by name")}<input className="search-input" value={companyNameQuery} onChange={(e) => setCompanyNameQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void searchCompaniesByName(); } }} placeholder={t("Type a company name…")} /></label>
             <button type="button" className="secondary-button" onClick={() => void searchCompaniesByName()} disabled={searchingCompanyName || companyNameQuery.trim().length < 2}>{searchingCompanyName ? t("Searching company names…") : t("Search by name")}</button>
@@ -816,7 +836,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
               {filteredNearbyPlaces.length === 0 && <p className="nearby-hint">{t("No places in this category.")}</p>}
             </div>}
           </div>}
-          {(editingCompanyId || companyAddMode === "manual") && <><button type="button" className="secondary-button" onClick={useCurrentLocation} disabled={locating}>{locating ? t("Getting location…") : "＋ " + t("Use current location / 현재 위치 추가")}</button>{companyLocation && <p className="small">GPS location saved: {companyLocation.latitude.toFixed(6)}, {companyLocation.longitude.toFixed(6)}</p>}<label>{t("Phone")}<input className="search-input" value={newCompany.phone} onChange={(e) => setNewCompany({...newCompany,phone:e.target.value})} /></label><div className="company-actions"><button className="primary-button" disabled={saving}>{saving ? t("Saving…") : editingCompanyId ? t("Update company") : t("Save company")}</button><button type="button" className="secondary-button" onClick={() => { setEditingCompanyId(null); setShowCompanyForm(false); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other", is_hyoksin: false }); setCompanyLocation(null); }}>{t("Cancel")}</button></div></>}</form>}{(editingCompanyId || companyAddMode !== "choices") && <button type="button" className="secondary-button company-modal-back" onClick={() => { setCompanyAddMode("choices"); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other", is_hyoksin: false }); setCompanyLocation(null); setCompanyNameResults([]); setNearbyPlaces([]); }}>{language === "ko" ? "다른 방법 선택" : "Back to choices"}</button>}</section></div>}
+          {(editingCompanyId || companyAddMode === "manual") && <><button type="button" className="secondary-button" onClick={useCurrentLocation} disabled={locating}>{locating ? t("Getting location…") : "＋ " + t("Use current location / 현재 위치 추가")}</button>{companyLocation && <p className="small">GPS location saved: {companyLocation.latitude.toFixed(6)}, {companyLocation.longitude.toFixed(6)}</p>}<label>{t("Phone")}<input className="search-input" value={newCompany.phone} onChange={(e) => setNewCompany({...newCompany,phone:e.target.value})} /></label><div className="company-actions"><button className="primary-button" disabled={saving}>{saving ? t("Saving…") : editingCompanyId ? t("Update company") : t("Save company")}</button><button type="button" className="secondary-button" onClick={() => { setEditingCompanyId(null); setShowCompanyForm(false); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other", is_hyoksin: false, billing_type: null }); setCompanyLocation(null); }}>{t("Cancel")}</button></div></>}</form>}{(editingCompanyId || companyAddMode !== "choices") && <button type="button" className="secondary-button company-modal-back" onClick={() => { setCompanyAddMode("choices"); setNewCompany({ name_ko: "", name_en: "", address: "", phone: "", category: "other", is_hyoksin: false, billing_type: null }); setCompanyLocation(null); setCompanyNameResults([]); setNearbyPlaces([]); }}>{language === "ko" ? "다른 방법 선택" : "Back to choices"}</button>}</section></div>}
         </section>
       </div>
 
@@ -892,7 +912,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
           </article>
         </div>
         <article className="analytics-card recent-history-card"><div className="analytics-card-heading"><div><h3>{t("Collection history")}</h3><p>{periodHistory.length.toLocaleString()} records in selected period · Latest first</p></div><span className="history-days-active">{activeCollectionDays} active days</span></div>
-          {periodHistory.length === 0 ? <div className="empty-state"><strong>{t("No collections recorded yet")}</strong><p>{t("Saved collections will appear here.")}</p></div> : <div className="history-table">{periodHistory.slice(0,100).map((item)=><div className="history-table-row" key={item.id}><div className="history-date">{new Date(item.collected_at).toLocaleDateString()}<small>{new Date(item.collected_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</small></div><div className="history-company"><strong>{item.company?.name_ko || item.company?.name_en || "Company"}</strong><small>{item.driver?.display_name || "Driver"}{item.notes ? ` · ${item.notes}` : ""}</small></div><span className="history-box-badge"><Icon name="boxes" size={15}/>{item.box_count} boxes</span></div>)}</div>}
+          {periodHistory.length === 0 ? <div className="empty-state"><strong>{t("No collections recorded yet")}</strong><p>{t("Saved collections will appear here.")}</p></div> : <div className="history-table">{periodHistory.slice(0,100).map((item)=><div className="history-table-row" key={item.id}><div className="history-date">{new Date(item.collected_at).toLocaleDateString()}<small>{new Date(item.collected_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</small></div><div className="history-company"><strong>{item.company?.name_ko || item.company?.name_en || "Company"}</strong><small>{item.driver?.display_name || "Driver"}{item.notes ? ` · ${item.notes}` : ""}</small></div><span className="history-box-badge"><Icon name="boxes" size={15}/>{item.box_count} boxes{item.weight_kg !== null ? ` · ${Number(item.weight_kg).toLocaleString()} kg` : ""}</span></div>)}</div>}
           {periodHistory.length > 100 && <p className="history-limit-note">Showing latest 100 records. Analytics include all loaded records.</p>}
         </article>
       </section>
