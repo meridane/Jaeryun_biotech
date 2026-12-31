@@ -310,7 +310,15 @@ footer{text-align:center;color:#a2aca7;font-size:11px;padding:28px 0}
 
 
 /* COLLECTA interactive company map */
-.collecta-map-shell{display:flex;flex-direction:column;gap:10px}
+.collecta-map-shell{position:relative;display:flex;flex-direction:column;gap:10px}
+.collecta-map-fullscreen-button{align-self:flex-end;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 13px;border:1px solid #dce7e0;border-radius:11px;background:#fff;color:#24533d;font-size:12px;font-weight:800;box-shadow:0 2px 8px rgba(20,50,35,.08)}
+.collecta-map-fullscreen-button span{font-size:18px;line-height:1}
+.collecta-map-shell.is-fullscreen{position:fixed;inset:0;z-index:1000;display:flex;gap:0;padding:10px;background:#fff}
+.collecta-map-shell.is-fullscreen .collecta-map-fullscreen-button{position:absolute;top:14px;right:14px;z-index:1002;box-shadow:0 3px 14px rgba(0,0,0,.2)}
+.collecta-map-shell.is-fullscreen .collecta-map-summary,.collecta-map-shell.is-fullscreen .collecta-live-gps-note,.collecta-map-shell.is-fullscreen .nearby-hint{display:none}
+.collecta-map-shell.is-fullscreen .collecta-live-gps-panel{position:absolute;left:14px;top:14px;z-index:1001;max-width:min(360px,calc(100vw - 170px));padding:9px 12px;border:1px solid #e2ece6;border-radius:12px;background:rgba(255,255,255,.94);box-shadow:0 3px 14px rgba(0,0,0,.12)}
+.collecta-map-shell.is-fullscreen .collecta-map-canvas{flex:1;width:100%;height:100%;min-height:0;border:0;border-radius:0}
+body:has(.collecta-map-shell.is-fullscreen){overflow:hidden}
 .collecta-map-pin{display:grid;width:42px;height:42px;place-items:center;padding:0;border:3px solid #fff;border-radius:50% 50% 50% 12px;transform:rotate(-45deg);background:#168052;color:#fff;box-shadow:0 3px 12px rgba(20,50,35,.28);cursor:pointer}
 .collecta-map-pin-symbol{display:grid;place-items:center;width:100%;height:100%;font:800 15px/1 'DM Sans',sans-serif;transform:rotate(45deg);letter-spacing:-1px}
 .collecta-map-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:800;color:#315c47}
