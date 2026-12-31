@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 type Company = { id: string; name_ko: string | null; name_en: string | null; address: string; latitude: number | null; longitude: number | null; category: string };
 type Collection = { company_id: string; box_count: number; collected_at: string };
+type LiveLocation = { user_id: string; latitude: number; longitude: number; accuracy_m: number | null; is_sharing: boolean; updated_at: string };
 declare global { interface Window { kakao?: any } }
 
 function loadKakaoMaps(appKey: string): Promise<any> {
@@ -30,10 +32,116 @@ function loadKakaoMaps(appKey: string): Promise<any> {
   });
 }
 
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
 export default function CollectaMap({ companies, history, language, active }: { companies: Company[]; history: Collection[]; language: "en" | "ko"; active: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
+  const ownOverlayRef = useRef<any>(null);
+  const liveOverlaysRef = useRef<Map<string, any>>(new Map());
+  const watchIdRef = useRef<number | null>(null);
+  const lastSentAtRef = useRef(0);
+  const userIdRef = useRef<string | null>(null);
+  const supabaseRef = useRef<SupabaseClient | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [gpsMessage, setGpsMessage] = useState("");
+  const [lastGpsUpdate, setLastGpsUpdate] = useState<string | null>(null);
   const t = (en: string, ko: string) => language === "ko" ? ko : en;
+
+  if (!supabaseRef.current && SUPABASE_URL && SUPABASE_KEY) {
+    supabaseRef.current = createClient(SUPABASE_URL, SUPABASE_KEY);
+  }
+
+  const stopGps = useCallback(async (showMessage = true) => {
+    if (watchIdRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    setSharing(false);
+    const userId = userIdRef.current;
+    const client = supabaseRef.current;
+    if (userId && client) {
+      await client.from("live_phone_locations").update({ is_sharing: false, updated_at: new Date().toISOString() }).eq("user_id", userId);
+    }
+    if (ownOverlayRef.current) {
+      ownOverlayRef.current.setMap(null);
+      ownOverlayRef.current = null;
+    }
+    if (showMessage) setGpsMessage(t("GPS tracking stopped.", "GPS 추적이 중지되었습니다."));
+  }, [language]);
+
+  const startGps = useCallback(async () => {
+    const client = supabaseRef.current;
+    if (!client) {
+      setGpsMessage(t("Supabase is not configured.", "Supabase 설정을 확인하세요."));
+      return;
+    }
+    if (!navigator.geolocation) {
+      setGpsMessage(t("This browser does not support GPS location.", "이 브라우저는 GPS 위치 기능을 지원하지 않습니다."));
+      return;
+    }
+    const { data: { user }, error: authError } = await client.auth.getUser();
+    if (authError || !user) {
+      setGpsMessage(t("Please sign in again to use GPS tracking.", "GPS 추적을 사용하려면 다시 로그인하세요."));
+      return;
+    }
+    userIdRef.current = user.id;
+    setGpsMessage(t("Waiting for GPS position…", "GPS 위치를 확인하는 중…"));
+    const onPosition = async (position: GeolocationPosition) => {
+      const now = Date.now();
+      if (now - lastSentAtRef.current < 5000) return;
+      lastSentAtRef.current = now;
+      const payload = {
+        user_id: user.id,
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracy_m: position.coords.accuracy,
+        is_sharing: true,
+        updated_at: new Date(now).toISOString()
+      };
+      const { error } = await client.from("live_phone_locations").upsert(payload, { onConflict: "user_id" });
+      if (error) {
+        setGpsMessage(t("Could not save GPS position: ", "GPS 위치 저장 실패: ") + error.message);
+        return;
+      }
+      setSharing(true);
+      setLastGpsUpdate(new Date(now).toLocaleTimeString(language === "ko" ? "ko-KR" : "en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+      setGpsMessage(t("Your phone is visible on the map.", "휴대전화 위치가 지도에 표시되고 있습니다."));
+      const kakao = window.kakao;
+      if (mapRef.current && kakao?.maps) {
+        const positionOnMap = new kakao.maps.LatLng(payload.latitude, payload.longitude);
+        if (!ownOverlayRef.current) {
+          const node = document.createElement("div");
+          node.className = "collecta-live-phone-pin";
+          node.textContent = "●";
+          node.title = t("Your phone", "내 휴대전화");
+          ownOverlayRef.current = new kakao.maps.CustomOverlay({ position: positionOnMap, content: node, yAnchor: 0.5, zIndex: 100 });
+          ownOverlayRef.current.setMap(mapRef.current);
+        } else {
+          ownOverlayRef.current.setPosition(positionOnMap);
+        }
+        mapRef.current.panTo(positionOnMap);
+      }
+    };
+    const onError = (error: GeolocationPositionError) => {
+      const message = error.code === 1
+        ? t("Location permission denied. Allow location access for COLLECTA in your browser settings.", "위치 권한이 거부되었습니다. 브라우저 설정에서 COLLECTA 위치 권한을 허용하세요.")
+        : error.code === 2
+          ? t("GPS position is unavailable. Check your phone's location settings.", "GPS 위치를 확인할 수 없습니다. 휴대전화 위치 설정을 확인하세요.")
+          : t("GPS request timed out. Try again in an open area.", "GPS 요청 시간이 초과되었습니다. 탁 트인 곳에서 다시 시도하세요.");
+      setGpsMessage(message);
+      if (error.code === 1) void stopGps(false);
+    };
+    if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
+    watchIdRef.current = navigator.geolocation.watchPosition(onPosition, onError, {
+      enableHighAccuracy: true,
+      maximumAge: 3000,
+      timeout: 20000
+    });
+  }, [language, stopGps]);
+
   useEffect(() => {
     if (!active || !hostRef.current) return;
     const appKey = process.env.NEXT_PUBLIC_KAKAO_MAP_KEY;
@@ -47,11 +155,10 @@ export default function CollectaMap({ companies, history, language, active }: { 
       if (cancelled || !hostRef.current) return;
       const located = companies.filter((c) => c.latitude !== null && c.longitude !== null);
       const first = located[0];
-      const center = first
-        ? new kakao.maps.LatLng(first.latitude, first.longitude)
-        : new kakao.maps.LatLng(36.1395, 128.1136);
+      const center = first ? new kakao.maps.LatLng(first.latitude, first.longitude) : new kakao.maps.LatLng(36.1395, 128.1136);
       map = new kakao.maps.Map(hostRef.current, { center, level: first ? 6 : 8 });
       mapRef.current = map;
+      setMapReady(true);
       const bounds = new kakao.maps.LatLngBounds();
       let selectedInfo: any = null;
 
@@ -64,14 +171,8 @@ export default function CollectaMap({ companies, history, language, active }: { 
         markerNode.innerHTML = '<span class="collecta-map-pin-symbol" aria-hidden="true">C</span>';
         markerNode.setAttribute("aria-label", t("Show company details", "업체 정보 보기"));
         markerNode.title = t("Tap to view company", "눌러서 업체 정보 보기");
-        const marker = new kakao.maps.CustomOverlay({
-          position,
-          content: markerNode,
-          yAnchor: 1.05,
-          zIndex: 3
-        });
+        const marker = new kakao.maps.CustomOverlay({ position, content: markerNode, yAnchor: 1.05, zIndex: 3 });
         marker.setMap(map);
-
         const name = company.name_ko || company.name_en || t("Unnamed company", "이름 없는 업체");
         const latest = history.find((item) => item.company_id === company.id);
         const popup = document.createElement("div");
@@ -123,7 +224,6 @@ export default function CollectaMap({ companies, history, language, active }: { 
           if (selectedInfo === info) selectedInfo = null;
         });
       });
-
       if (located.length > 1) map.setBounds(bounds);
       window.setTimeout(() => { if (!cancelled && map) map.relayout(); }, 120);
     }).catch(() => {
@@ -137,13 +237,80 @@ export default function CollectaMap({ companies, history, language, active }: { 
       if (map) map = null;
       if (hostRef.current) hostRef.current.innerHTML = "";
       mapRef.current = null;
+      setMapReady(false);
     };
   }, [active, companies, history, language]);
+
+  useEffect(() => {
+    const client = supabaseRef.current;
+    if (!active || !mapReady || !client) return;
+    let cancelled = false;
+    const refresh = async () => {
+      const cutoff = new Date(Date.now() - 120000).toISOString();
+      const { data, error } = await client.from("live_phone_locations").select("user_id,latitude,longitude,accuracy_m,is_sharing,updated_at").eq("is_sharing", true).gte("updated_at", cutoff);
+      if (error || cancelled || !mapRef.current || !window.kakao?.maps) return;
+      const currentIds = new Set((data || []).map((row: LiveLocation) => row.user_id));
+      for (const [id, overlay] of liveOverlaysRef.current.entries()) {
+        if (!currentIds.has(id)) {
+          overlay.setMap(null);
+          liveOverlaysRef.current.delete(id);
+        }
+      }
+      (data || []).forEach((row: LiveLocation) => {
+        const position = new window.kakao.maps.LatLng(row.latitude, row.longitude);
+        let overlay = liveOverlaysRef.current.get(row.user_id);
+        if (!overlay) {
+          const node = document.createElement("div");
+          node.className = row.user_id === userIdRef.current ? "collecta-live-phone-pin is-self" : "collecta-live-phone-pin";
+          node.textContent = "●";
+          node.title = row.user_id === userIdRef.current ? t("Your phone", "내 휴대전화") : t("COLLECTA phone", "COLLECTA 휴대전화");
+          overlay = new window.kakao.maps.CustomOverlay({ position, content: node, yAnchor: 0.5, zIndex: 100 });
+          liveOverlaysRef.current.set(row.user_id, overlay);
+        } else {
+          overlay.setPosition(position);
+        }
+        overlay.setMap(mapRef.current);
+      });
+    };
+    void refresh();
+    const channel = client.channel("collecta-live-phone-locations")
+      .on("postgres_changes", { event: "*", schema: "public", table: "live_phone_locations" }, () => { void refresh(); })
+      .subscribe();
+    const interval = window.setInterval(() => { void refresh(); }, 20000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      void client.removeChannel(channel);
+    };
+  }, [active, mapReady, language]);
+
+  useEffect(() => {
+    const onPageHide = () => {
+      if (watchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => window.removeEventListener("pagehide", onPageHide);
+  }, []);
 
   const locatedCount = companies.filter((c) => c.latitude !== null && c.longitude !== null).length;
   return <div className="collecta-map-shell">
     <div className="collecta-map-summary">{t("Companies on map", "지도에 표시된 업체")} <strong>{locatedCount}</strong><span>{t("Tap a flag to see its latest collection.", "깃발을 누르면 마지막 수거 정보를 볼 수 있습니다.")}</span></div>
+    <div className="collecta-live-gps-panel">
+      <div className="collecta-live-gps-copy">
+        <strong>{t("Phone GPS location", "휴대전화 GPS 위치")}</strong>
+        <span className={sharing ? "collecta-live-gps-status is-on" : "collecta-live-gps-status"}>{sharing ? t("LIVE · Sharing location", "실시간 · 위치 공유 중") : t("Location sharing is off", "위치 공유 꺼짐")}</span>
+        {lastGpsUpdate && <small>{t("Last update", "마지막 업데이트")}: {lastGpsUpdate}</small>}
+      </div>
+      {sharing
+        ? <button type="button" className="collecta-gps-stop" onClick={() => void stopGps()}>{t("Stop GPS", "GPS 중지")}</button>
+        : <button type="button" className="collecta-gps-start" onClick={() => void startGps()}>{t("Start GPS", "GPS 시작")}</button>}
+      {gpsMessage && <p role="status" className="collecta-gps-message">{gpsMessage}</p>}
+    </div>
     <div ref={hostRef} className="collecta-map-canvas" role="application" aria-label={t("Kakao company map", "카카오 업체 지도")}/>
     {locatedCount === 0 && <p className="nearby-hint">{t("No companies have GPS coordinates yet. Add a location when registering a company.", "GPS 위치가 등록된 업체가 없습니다. 업체 등록 시 위치를 추가하세요.")}</p>}
+    <p className="collecta-live-gps-note">{t("GPS updates about every 5 seconds while COLLECTA is open. Location sharing stops when you press Stop GPS or leave COLLECTA. Recent locations disappear from the map after 2 minutes without an update.", "COLLECTA가 열려 있는 동안 약 5초마다 GPS가 업데이트됩니다. GPS 중지 버튼을 누르거나 COLLECTA를 닫으면 위치 공유가 중지됩니다. 2분 동안 업데이트가 없으면 지도에서 최근 위치가 사라집니다.")}</p>
   </div>;
 }
