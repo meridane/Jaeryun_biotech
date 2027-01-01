@@ -189,6 +189,8 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
   const [editCollectionWeightKg, setEditCollectionWeightKg] = useState("");
   const [editCollectionNotes, setEditCollectionNotes] = useState("");
   const [routeSelectedIds, setRouteSelectedIds] = useState<string[]>([]);
+  const [routeCompanyQuery, setRouteCompanyQuery] = useState("");
+  const [routeCategoryFilter, setRouteCategoryFilter] = useState("all");
   const [routeOrderIds, setRouteOrderIds] = useState<string[]>([]);
   const [routeStartLocation, setRouteStartLocation] = useState<{latitude:number;longitude:number} | null>(null);
   const [gettingRouteStart, setGettingRouteStart] = useState(false);
@@ -372,6 +374,14 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
   }
 
   const orderedRouteCompanies = useMemo(() => routeOrderIds.map((id) => companies.find((company) => company.id === id)).filter((company): company is Company => !!company), [routeOrderIds, companies]);
+  const filteredRouteCompanies = useMemo(() => {
+    const search = routeCompanyQuery.trim().toLocaleLowerCase();
+    return companies.filter((company) => {
+      const matchesSearch = !search || [company.name_ko, company.name_en, company.address].some((value) => (value || "").toLocaleLowerCase().includes(search));
+      const matchesCategory = routeCategoryFilter === "all" || company.category === routeCategoryFilter;
+      return matchesSearch && matchesCategory;
+    });
+  }, [companies, routeCompanyQuery, routeCategoryFilter]);
   const unloadingDestination = { id: "jaeryun-unloading", name: "Jaeryun Biotech · 하차 / Unloading", address: "경북 김천시 오송길 125-36", latitude: 36.145374, longitude: 128.149872 };
   const routeMapStops = useMemo(() => [
     ...orderedRouteCompanies.map((company) => ({id:company.id,name:company.name_ko || company.name_en || "Company",latitude:company.latitude!,longitude:company.longitude!})),
@@ -925,8 +935,16 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
           <button type="button" className="secondary-button" style={{marginTop:0}} onClick={useRouteStartLocation} disabled={gettingRouteStart}><Icon name="locate" size={17}/>{gettingRouteStart ? (language === "ko" ? "위치 확인 중…" : "Getting location…") : (language === "ko" ? "현재 위치에서 출발" : "Start from my location")}</button>
           <span className="small" style={{margin:0}}>{routeStartLocation ? (language === "ko" ? "출발지: 현재 위치" : "Start: current location") : (language === "ko" ? "출발지 미설정 · 첫 업체부터 시작" : "No start point · starts at the first selected company")}</span>
         </div>
+        <div className="route-company-filters">
+          <input type="search" value={routeCompanyQuery} onChange={(event) => setRouteCompanyQuery(event.target.value)} placeholder={language === "ko" ? "업체명 또는 주소 검색…" : "Search company name or address…"} aria-label={language === "ko" ? "업체명 또는 주소 검색" : "Search company name or address"}/>
+          <select value={routeCategoryFilter} onChange={(event) => setRouteCategoryFilter(event.target.value)} aria-label={language === "ko" ? "업체 업종 필터" : "Filter companies by activity"}>
+            <option value="all">{language === "ko" ? "전체 업종" : "All activities"}</option>
+            {COMPANY_CATEGORIES.map((category) => <option key={category} value={category}>{companyCategoryLabel(category, language)}</option>)}
+          </select>
+          <span>{filteredRouteCompanies.length} / {companies.length} {language === "ko" ? "개 업체 표시" : "companies shown"}</span>
+        </div>
         <div className="route-company-list">
-          {companies.map((company) => {
+          {filteredRouteCompanies.map((company) => {
             const hasGps = company.latitude !== null && company.longitude !== null;
             return <label className="route-company-option" key={company.id}>
               <input type="checkbox" checked={routeSelectedIds.includes(company.id)} onChange={() => toggleRouteCompany(company.id)} disabled={!hasGps}/>
@@ -934,7 +952,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
               {!hasGps && <em>{language === "ko" ? "GPS 없음" : "No GPS"}</em>}
             </label>;
           })}
-          {companies.length === 0 && <div className="empty-state">{language === "ko" ? "등록된 업체가 없습니다." : "No companies registered."}</div>}
+          {filteredRouteCompanies.length === 0 && <div className="empty-state">{language === "ko" ? "검색 조건에 맞는 업체가 없습니다." : "No companies match these filters."}</div>}
         </div>
         <div className="route-actions">
           <span>{routeSelectedIds.length} {language === "ko" ? "개 업체 선택" : "companies selected"}</span>
