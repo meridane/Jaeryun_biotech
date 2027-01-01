@@ -191,6 +191,7 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
   const [routeSelectedIds, setRouteSelectedIds] = useState<string[]>([]);
   const [routeCompanyQuery, setRouteCompanyQuery] = useState("");
   const [routeCategoryFilter, setRouteCategoryFilter] = useState("all");
+  const [routeHyoksinOnly, setRouteHyoksinOnly] = useState(false);
   const [routeOrderIds, setRouteOrderIds] = useState<string[]>([]);
   const [routeStartLocation, setRouteStartLocation] = useState<{latitude:number;longitude:number} | null>(null);
   const [gettingRouteStart, setGettingRouteStart] = useState(false);
@@ -379,9 +380,10 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
     return companies.filter((company) => {
       const matchesSearch = !search || [company.name_ko, company.name_en, company.address].some((value) => (value || "").toLocaleLowerCase().includes(search));
       const matchesCategory = routeCategoryFilter === "all" || company.category === routeCategoryFilter;
-      return matchesSearch && matchesCategory;
+      const matchesHyoksin = !routeHyoksinOnly || company.is_hyoksin;
+      return matchesSearch && matchesCategory && matchesHyoksin;
     });
-  }, [companies, routeCompanyQuery, routeCategoryFilter]);
+  }, [companies, routeCompanyQuery, routeCategoryFilter, routeHyoksinOnly]);
   const unloadingDestination = { id: "jaeryun-unloading", name: "Jaeryun Biotech · 하차 / Unloading", address: "경북 김천시 오송길 125-36", latitude: 36.145374, longitude: 128.149872 };
   const routeMapStops = useMemo(() => [
     ...orderedRouteCompanies.map((company) => ({id:company.id,name:company.name_ko || company.name_en || "Company",latitude:company.latitude!,longitude:company.longitude!})),
@@ -941,6 +943,10 @@ export default function Home({ initialTab = "history" }: { initialTab?: Workspac
             <option value="all">{language === "ko" ? "전체 업종" : "All activities"}</option>
             {COMPANY_CATEGORIES.map((category) => <option key={category} value={category}>{companyCategoryLabel(category, language)}</option>)}
           </select>
+          <label className="route-tag-filter">
+            <input type="checkbox" checked={routeHyoksinOnly} onChange={(event) => setRouteHyoksinOnly(event.target.checked)} />
+            <span>{language === "ko" ? "혁신 TAG만" : "HYOKSIN tag only"}</span>
+          </label>
           <span>{filteredRouteCompanies.length} / {companies.length} {language === "ko" ? "개 업체 표시" : "companies shown"}</span>
         </div>
         <div className="route-company-list">
