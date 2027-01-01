@@ -637,3 +637,7 @@ body:has(.collecta-map-shell.is-fullscreen){overflow:hidden}
 .route-company-filters input:focus,.route-company-filters select:focus{border-color:#e66b2e;box-shadow:0 0 0 3px #fff0e8}
 .route-company-filters>span{font-size:10px;color:#7b8d83;white-space:nowrap}
 @media(max-width:600px){.route-company-filters{grid-template-columns:1fr 1fr}.route-company-filters input{grid-column:1/-1}.route-company-filters>span{grid-column:1/-1}}
+
+.route-tag-filter{display:flex;align-items:center;justify-content:center;gap:8px;min-height:45px;padding:0 12px;border:1px solid #dfe9e3;border-radius:11px;background:#f3fbf5;color:#276342;font-size:11px;font-weight:800;white-space:nowrap;cursor:pointer}
+.route-tag-filter input{width:17px;height:17px;flex:none;accent-color:#168052}
+@media(max-width:600px){.route-tag-filter{justify-content:flex-start}}
